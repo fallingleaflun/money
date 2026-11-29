@@ -430,7 +430,7 @@ private fun QuickCategoryTile(
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    val color = categoryColor(category)
+    val color = parseCategoryColor(category.colorHex)
     Surface(
         modifier = modifier
             .height(44.dp)
@@ -448,18 +448,17 @@ private fun QuickCategoryTile(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(color),
+            CategoryIconBadge(
+                category = category,
+                modifier = Modifier.size(18.dp),
+                iconSize = 12.dp,
             )
             Spacer(Modifier.width(5.dp))
             Text(
                 text = categoryDisplayName(category.name),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (selected) color else MaterialTheme.colorScheme.onSurface,
             )

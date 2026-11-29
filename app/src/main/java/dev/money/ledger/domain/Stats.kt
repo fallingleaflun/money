@@ -1,6 +1,7 @@
 package dev.money.ledger.domain
 
 import dev.money.ledger.data.db.CategoryEntity
+import dev.money.ledger.data.db.DEFAULT_CATEGORY_ICON
 import dev.money.ledger.data.db.EntryType
 import dev.money.ledger.data.db.TransactionEntity
 import java.time.DayOfWeek
@@ -26,6 +27,7 @@ data class CategoryStat(
     val categoryId: String,
     val name: String,
     val colorHex: String,
+    val iconKey: String,
     val amountMinor: Long,
 )
 
@@ -82,6 +84,7 @@ object StatsCalculator {
                     categoryId = categoryId,
                     name = category?.name ?: "已删除分类",
                     colorHex = category?.colorHex ?: "#8D99AE",
+                    iconKey = category?.iconKey ?: DEFAULT_CATEGORY_ICON,
                     amountMinor = rows.sumOf { it.amountMinor },
                 )
             }

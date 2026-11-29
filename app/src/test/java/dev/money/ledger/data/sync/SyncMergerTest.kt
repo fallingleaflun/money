@@ -14,6 +14,7 @@ class SyncMergerTest {
         val localFood = category("food", "餐饮", updatedAt = 100)
         val localTravel = category("travel", "旅行", updatedAt = 100)
         val remoteFood = category("food", "吃饭", updatedAt = 200)
+            .copy(iconKey = "restaurant", colorHex = "#4285F4")
 
         val merged = SyncMerger.merge(
             local = FinanceSnapshot(listOf(localFood, localTravel), emptyList()),
@@ -21,6 +22,8 @@ class SyncMergerTest {
         )
 
         assertEquals("吃饭", merged.categories.first { it.id == "food" }.name)
+        assertEquals("restaurant", merged.categories.first { it.id == "food" }.iconKey)
+        assertEquals("#4285F4", merged.categories.first { it.id == "food" }.colorHex)
         assertNotNull(merged.categories.firstOrNull { it.id == "travel" })
     }
 

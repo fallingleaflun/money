@@ -38,6 +38,9 @@ class LedgerBackupCodec(
             require(COLOR_PATTERN.matches(category.colorHex)) {
                 "分类“${category.name}”的颜色格式无效"
             }
+            require(category.iconKey.isNotBlank()) {
+                "分类“${category.name}”的图标无效"
+            }
         }
 
         val transactionIds = mutableSetOf<String>()

@@ -2,6 +2,7 @@ package dev.money.ledger.data.sync
 
 import dev.money.ledger.data.FinanceSnapshot
 import dev.money.ledger.data.db.CategoryEntity
+import dev.money.ledger.data.db.DEFAULT_CATEGORY_ICON
 import dev.money.ledger.data.db.EntryType
 import dev.money.ledger.data.db.TransactionEntity
 import kotlinx.serialization.Serializable
@@ -20,6 +21,7 @@ data class CategorySyncDto(
     val name: String,
     val type: String,
     val colorHex: String,
+    val iconKey: String = DEFAULT_CATEGORY_ICON,
     val sortOrder: Int,
     val updatedAt: Long,
     val deletedAt: Long? = null,
@@ -63,6 +65,7 @@ private fun CategoryEntity.toDto(): CategorySyncDto =
         name = name,
         type = type.name,
         colorHex = colorHex,
+        iconKey = iconKey,
         sortOrder = sortOrder,
         updatedAt = updatedAt,
         deletedAt = deletedAt,
@@ -75,6 +78,7 @@ private fun CategorySyncDto.toEntityOrNull(): CategoryEntity? {
         name = name,
         type = entryType,
         colorHex = colorHex,
+        iconKey = iconKey,
         sortOrder = sortOrder,
         updatedAt = updatedAt,
         deletedAt = deletedAt,

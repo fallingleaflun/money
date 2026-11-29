@@ -25,6 +25,7 @@ class LedgerBackupCodecTest {
 
         assertEquals(1, decoded.categories.size)
         assertEquals("餐饮", decoded.categories.single().name)
+        assertEquals("pets", decoded.categories.single().iconKey)
         assertNotNull(decoded.categories.single().deletedAt)
         assertEquals(1, decoded.transactions.size)
         assertEquals(1234L, decoded.transactions.single().amountMinor)
@@ -68,6 +69,7 @@ class LedgerBackupCodecTest {
         name = name,
         type = EntryType.EXPENSE,
         colorHex = "#E76F51",
+        iconKey = "pets",
         sortOrder = 1,
         updatedAt = 10,
         deletedAt = deletedAt,

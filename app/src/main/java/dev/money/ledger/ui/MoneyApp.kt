@@ -209,6 +209,7 @@ fun MoneyApp(
             categories = categories,
             onDismiss = { showCategoryManager = false },
             onAddCategory = viewModel::addCategory,
+            onUpdateCategory = viewModel::updateCategory,
             onDeleteCategory = viewModel::deleteCategory,
         )
     }

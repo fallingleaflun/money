@@ -1,7 +1,6 @@
 package dev.money.ledger.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -31,8 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -122,7 +118,7 @@ private fun CategoryPickerTile(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val color = categoryColor(category)
+    val color = parseCategoryColor(category.colorHex)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -141,11 +137,10 @@ private fun CategoryPickerTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(12.dp)
-                    .clip(CircleShape)
-                    .background(color),
+            CategoryIconBadge(
+                category = category,
+                modifier = Modifier.size(38.dp),
+                iconSize = 20.dp,
             )
             Spacer(Modifier.height(7.dp))
             Text(
@@ -164,8 +159,3 @@ private fun CategoryPickerTile(
 
 internal fun categoryDisplayName(name: String): String =
     if (name.length > 5) "${name.take(5)}…" else name
-
-internal fun categoryColor(category: CategoryEntity): Color =
-    runCatching {
-        Color(android.graphics.Color.parseColor(category.colorHex))
-    }.getOrDefault(Color(0xFF8D99AE))

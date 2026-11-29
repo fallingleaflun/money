@@ -1,5 +1,6 @@
 package dev.money.ledger.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -19,10 +21,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -47,28 +52,35 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.money.ledger.data.db.CategoryEntity
+import dev.money.ledger.data.db.DEFAULT_CATEGORY_ICON
 import dev.money.ledger.data.db.EntryType
 
 private val categoryPalette = listOf(
-    "#E76F51",
-    "#F4A261",
-    "#E9C46A",
-    "#2A9D8F",
-    "#457B9D",
-    "#6D597A",
-    "#B56576",
-    "#8D99AE",
+    "#DB4437",
+    "#F57C00",
+    "#F9A825",
+    "#34A853",
+    "#00897B",
+    "#00ACC1",
+    "#4285F4",
+    "#3F51B5",
+    "#8E24AA",
+    "#D81B60",
+    "#6D4C41",
+    "#546E7A",
 )
 
 @Composable
 fun CategoryManagerDialog(
     categories: List<CategoryEntity>,
     onDismiss: () -> Unit,
-    onAddCategory: (String, EntryType, String) -> Unit,
+    onAddCategory: (String, EntryType, String, String) -> Unit,
+    onUpdateCategory: (CategoryEntity, String, String, String) -> Unit,
     onDeleteCategory: (CategoryEntity) -> Unit,
 ) {
     var type by remember { mutableStateOf(EntryType.EXPENSE) }
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showCategoryEditor by remember { mutableStateOf(false) }
+    var editingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
     var pendingDelete by remember { mutableStateOf<CategoryEntity?>(null) }
     val filtered = categories.filter { it.type == type }
 
@@ -98,7 +110,12 @@ fun CategoryManagerDialog(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    IconButton(onClick = { showAddDialog = true }) {
+                    IconButton(
+                        onClick = {
+                            editingCategory = null
+                            showCategoryEditor = true
+                        },
+                    ) {
                         Icon(Icons.Rounded.Add, contentDescription = "新建分类")
                     }
                 }
@@ -130,6 +147,10 @@ fun CategoryManagerDialog(
                     items(filtered, key = { it.id }) { category ->
                         CategoryManagerRow(
                             category = category,
+                            onEdit = {
+                                editingCategory = category
+                                showCategoryEditor = true
+                            },
                             onDelete = { pendingDelete = category },
                         )
                     }
@@ -138,13 +159,19 @@ fun CategoryManagerDialog(
         }
     }
 
-    if (showAddDialog) {
-        AddCategoryDialog(
-            type = type,
-            onDismiss = { showAddDialog = false },
-            onAdd = { name, selectedType, color ->
-                onAddCategory(name, selectedType, color)
-                showAddDialog = false
+    if (showCategoryEditor) {
+        CategoryEditorDialog(
+            defaultType = type,
+            initialCategory = editingCategory,
+            onDismiss = { showCategoryEditor = false },
+            onSave = { name, selectedType, color, icon ->
+                val current = editingCategory
+                if (current == null) {
+                    onAddCategory(name, selectedType, color, icon)
+                } else {
+                    onUpdateCategory(current, name, color, icon)
+                }
+                showCategoryEditor = false
             },
         )
     }
@@ -178,11 +205,9 @@ fun CategoryManagerDialog(
 @Composable
 private fun CategoryManagerRow(
     category: CategoryEntity,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val color = runCatching {
-        Color(android.graphics.Color.parseColor(category.colorHex))
-    }.getOrDefault(MaterialTheme.colorScheme.primary)
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -193,19 +218,11 @@ private fun CategoryManagerRow(
                 .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(color.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = category.name.take(1),
-                    color = color,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+            CategoryIconBadge(
+                category = category,
+                modifier = Modifier.size(42.dp),
+                iconSize = 22.dp,
+            )
             Text(
                 text = category.name,
                 modifier = Modifier
@@ -213,6 +230,13 @@ private fun CategoryManagerRow(
                     .padding(horizontal = 12.dp),
                 style = MaterialTheme.typography.bodyLarge,
             )
+            IconButton(onClick = onEdit) {
+                Icon(
+                    Icons.Rounded.Edit,
+                    contentDescription = "编辑分类",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             IconButton(onClick = onDelete) {
                 Icon(
                     Icons.Rounded.DeleteOutline,
@@ -225,77 +249,142 @@ private fun CategoryManagerRow(
 }
 
 @Composable
-private fun AddCategoryDialog(
-    type: EntryType,
+private fun CategoryEditorDialog(
+    defaultType: EntryType,
+    initialCategory: CategoryEntity?,
     onDismiss: () -> Unit,
-    onAdd: (String, EntryType, String) -> Unit,
+    onSave: (String, EntryType, String, String) -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
-    var selectedType by remember { mutableStateOf(type) }
-    var selectedColor by remember { mutableStateOf(categoryPalette.first()) }
+    var name by remember { mutableStateOf(initialCategory?.name.orEmpty()) }
+    var selectedType by remember { mutableStateOf(initialCategory?.type ?: defaultType) }
+    var selectedColor by remember {
+        mutableStateOf(initialCategory?.colorHex ?: categoryPalette.first())
+    }
+    var selectedIcon by remember {
+        mutableStateOf(initialCategory?.iconKey ?: DEFAULT_CATEGORY_ICON)
+    }
+    val isEditing = initialCategory != null
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("新建分类") },
+        title = { Text(if (isEditing) "编辑分类" else "新建分类") },
         text = {
-            Column {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 520.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CategoryIconBadge(
+                        iconKey = selectedIcon,
+                        colorHex = selectedColor,
+                        modifier = Modifier.size(48.dp),
+                        iconSize = 25.dp,
+                    )
+                    Text(
+                        text = name.ifBlank { "分类预览" },
+                        modifier = Modifier.padding(start = 12.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(12) },
+                    modifier = Modifier.fillMaxWidth(),
                     label = { Text("分类名称") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                 )
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = selectedType == EntryType.EXPENSE,
-                        onClick = { selectedType = EntryType.EXPENSE },
-                        label = { Text("支出") },
+                Spacer(Modifier.height(10.dp))
+                if (isEditing) {
+                    Text(
+                        text = if (selectedType == EntryType.EXPENSE) "支出分类" else "收入分类",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    FilterChip(
-                        selected = selectedType == EntryType.INCOME,
-                        onClick = { selectedType = EntryType.INCOME },
-                        label = { Text("收入") },
-                    )
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = selectedType == EntryType.EXPENSE,
+                            onClick = { selectedType = EntryType.EXPENSE },
+                            label = { Text("支出") },
+                        )
+                        FilterChip(
+                            selected = selectedType == EntryType.INCOME,
+                            onClick = { selectedType = EntryType.INCOME },
+                            label = { Text("收入") },
+                        )
+                    }
                 }
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    text = "颜色",
+                    text = "Material 图标",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    categoryPalette.forEach { hex ->
-                        val color = Color(android.graphics.Color.parseColor(hex))
-                        Box(
-                            modifier = Modifier
-                                .size(if (selectedColor == hex) 30.dp else 25.dp)
-                                .clip(CircleShape)
-                                .background(color)
-                                .then(
-                                    if (selectedColor == hex) {
-                                        Modifier.padding(3.dp)
-                                    } else {
-                                        Modifier
-                                    },
-                                )
-                                .clickable { selectedColor = hex },
-                        )
+                categoryIconOptions.chunked(6).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        row.forEach { option ->
+                            CategoryIconOptionTile(
+                                option = option,
+                                colorHex = selectedColor,
+                                selected = selectedIcon == option.key,
+                                modifier = Modifier.weight(1f),
+                                onClick = { selectedIcon = option.key },
+                            )
+                        }
+                        repeat(6 - row.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
+                    Spacer(Modifier.height(6.dp))
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "图标颜色",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                categoryPalette.chunked(6).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        row.forEach { hex ->
+                            Surface(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clickable { selectedColor = hex },
+                                shape = CircleShape,
+                                color = Color(android.graphics.Color.parseColor(hex)),
+                                border = if (selectedColor == hex) {
+                                    BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface)
+                                } else {
+                                    null
+                                },
+                            ) {}
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                 }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onAdd(name, selectedType, selectedColor) },
+                onClick = { onSave(name, selectedType, selectedColor, selectedIcon) },
                 enabled = name.trim().isNotEmpty(),
             ) {
-                Text("创建")
+                Text(if (isEditing) "保存" else "创建")
             }
         },
         dismissButton = {
@@ -304,4 +393,36 @@ private fun AddCategoryDialog(
             }
         },
     )
+}
+
+@Composable
+private fun CategoryIconOptionTile(
+    option: CategoryIconOption,
+    colorHex: String,
+    selected: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val color = parseCategoryColor(colorHex)
+    Surface(
+        modifier = modifier
+            .height(42.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) {
+            color.copy(alpha = 0.16f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        },
+        border = if (selected) BorderStroke(1.2.dp, color) else null,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = option.icon,
+                contentDescription = option.label,
+                modifier = Modifier.size(21.dp),
+                tint = if (selected) color else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }

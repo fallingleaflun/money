@@ -45,10 +45,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.money.ledger.data.db.CategoryEntity
+import dev.money.ledger.data.db.DEFAULT_CATEGORY_ICON
 import dev.money.ledger.data.db.EntryType
 import dev.money.ledger.data.db.TransactionEntity
 import dev.money.ledger.domain.CalculatorEngine
 import dev.money.ledger.domain.StatsCalculator
+import dev.money.ledger.ui.components.CategoryIconBadge
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -247,8 +249,6 @@ private fun TransactionRow(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val color = parseColor(category?.colorHex ?: "#8D99AE")
-
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -259,17 +259,18 @@ private fun TransactionRow(
                 .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(color.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = (category?.name ?: "?").take(1),
-                    color = color,
-                    fontWeight = FontWeight.Bold,
+            if (category != null) {
+                CategoryIconBadge(
+                    category = category,
+                    modifier = Modifier.size(42.dp),
+                    iconSize = 22.dp,
+                )
+            } else {
+                CategoryIconBadge(
+                    iconKey = DEFAULT_CATEGORY_ICON,
+                    colorHex = "#8D99AE",
+                    modifier = Modifier.size(42.dp),
+                    iconSize = 22.dp,
                 )
             }
             Column(

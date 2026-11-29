@@ -4,6 +4,9 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.room.ColumnInfo
+
+const val DEFAULT_CATEGORY_ICON = "category"
 
 enum class EntryType {
     EXPENSE,
@@ -16,6 +19,8 @@ data class CategoryEntity(
     val name: String,
     val type: EntryType,
     val colorHex: String,
+    @ColumnInfo(defaultValue = "'category'")
+    val iconKey: String = DEFAULT_CATEGORY_ICON,
     val sortOrder: Int,
     val updatedAt: Long,
     val deletedAt: Long? = null,

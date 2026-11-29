@@ -44,6 +44,7 @@ import dev.money.ledger.domain.CalculatorEngine
 import dev.money.ledger.domain.CategoryStat
 import dev.money.ledger.domain.StatsPeriod
 import dev.money.ledger.domain.StatsRange
+import dev.money.ledger.ui.components.CategoryIconBadge
 
 @Composable
 fun StatsScreen(
@@ -390,11 +391,11 @@ private fun CategoryDetailRow(
                 .padding(15.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(12.dp)
-                    .clip(CircleShape)
-                    .background(color),
+            CategoryIconBadge(
+                iconKey = stat.iconKey,
+                colorHex = stat.colorHex,
+                modifier = Modifier.size(34.dp),
+                iconSize = 18.dp,
             )
             Column(
                 modifier = Modifier

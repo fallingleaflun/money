@@ -64,9 +64,15 @@ class MoneyRepository(
         )
     }
 
-    suspend fun addCategory(name: String, type: EntryType, colorHex: String): CategoryEntity {
+    suspend fun addCategory(
+        name: String,
+        type: EntryType,
+        colorHex: String,
+        iconKey: String,
+    ): CategoryEntity {
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "分类名称不能为空" }
+        require(iconKey.isNotBlank()) { "分类图标不能为空" }
         val all = categoryDao.getAllIncludingDeleted()
         require(all.none { it.deletedAt == null && it.type == type && it.name == cleanName }) {
             "同类型下已存在这个分类"
@@ -77,11 +83,42 @@ class MoneyRepository(
             name = cleanName,
             type = type,
             colorHex = colorHex,
+            iconKey = iconKey,
             sortOrder = (all.filter { it.type == type }.maxOfOrNull { it.sortOrder } ?: 0) + 1,
             updatedAt = now,
         )
         categoryDao.upsert(category)
         return category
+    }
+
+    suspend fun updateCategory(
+        category: CategoryEntity,
+        name: String,
+        colorHex: String,
+        iconKey: String,
+    ): CategoryEntity {
+        val cleanName = name.trim()
+        require(cleanName.isNotEmpty()) { "分类名称不能为空" }
+        require(iconKey.isNotBlank()) { "分类图标不能为空" }
+        val all = categoryDao.getAllIncludingDeleted()
+        require(
+            all.none {
+                it.id != category.id &&
+                    it.deletedAt == null &&
+                    it.type == category.type &&
+                    it.name == cleanName
+            },
+        ) {
+            "同类型下已存在这个分类"
+        }
+        val updated = category.copy(
+            name = cleanName,
+            colorHex = colorHex,
+            iconKey = iconKey,
+            updatedAt = System.currentTimeMillis(),
+        )
+        categoryDao.upsert(updated)
+        return updated
     }
 
     suspend fun deleteCategory(category: CategoryEntity): Boolean {
@@ -109,47 +146,56 @@ class MoneyRepository(
 
     private fun defaultCategories(now: Long): List<CategoryEntity> {
         val expense = listOf(
-            Triple("餐饮", "#E76F51", 1),
-            Triple("交通", "#457B9D", 2),
-            Triple("购物", "#E9C46A", 3),
-            Triple("居住", "#6D597A", 4),
-            Triple("娱乐", "#F4A261", 5),
-            Triple("医疗", "#2A9D8F", 6),
-            Triple("教育", "#577590", 7),
-            Triple("其他支出", "#8D99AE", 8),
+            SeedCategory("餐饮", "#E76F51", 1, "restaurant"),
+            SeedCategory("交通", "#457B9D", 2, "directions_bus"),
+            SeedCategory("购物", "#E9C46A", 3, "shopping_bag"),
+            SeedCategory("居住", "#6D597A", 4, "home"),
+            SeedCategory("娱乐", "#F4A261", 5, "sports_esports"),
+            SeedCategory("医疗", "#2A9D8F", 6, "local_hospital"),
+            SeedCategory("教育", "#577590", 7, "school"),
+            SeedCategory("其他支出", "#8D99AE", 8, "category"),
         )
         val income = listOf(
-            Triple("工资", "#0F766E", 1),
-            Triple("奖金", "#E9C46A", 2),
-            Triple("理财", "#457B9D", 3),
-            Triple("其他收入", "#8D99AE", 4),
+            SeedCategory("工资", "#0F766E", 1, "work"),
+            SeedCategory("奖金", "#E9C46A", 2, "redeem"),
+            SeedCategory("理财", "#457B9D", 3, "savings"),
+            SeedCategory("其他收入", "#8D99AE", 4, "payments"),
         )
         return buildList {
-            expense.forEach { (name, color, order) ->
+            expense.forEach { seed ->
                 add(
                     CategoryEntity(
-                        id = "category-expense-$order",
-                        name = name,
+                        id = "category-expense-${seed.order}",
+                        name = seed.name,
                         type = EntryType.EXPENSE,
-                        colorHex = color,
-                        sortOrder = order,
+                        colorHex = seed.colorHex,
+                        iconKey = seed.iconKey,
+                        sortOrder = seed.order,
                         updatedAt = now,
                     ),
                 )
             }
-            income.forEach { (name, color, order) ->
+            income.forEach { seed ->
                 add(
                     CategoryEntity(
-                        id = "category-income-$order",
-                        name = name,
+                        id = "category-income-${seed.order}",
+                        name = seed.name,
                         type = EntryType.INCOME,
-                        colorHex = color,
-                        sortOrder = order,
+                        colorHex = seed.colorHex,
+                        iconKey = seed.iconKey,
+                        sortOrder = seed.order,
                         updatedAt = now,
                     ),
                 )
             }
         }
     }
+
+    private data class SeedCategory(
+        val name: String,
+        val colorHex: String,
+        val order: Int,
+        val iconKey: String,
+    )
 }
 

@@ -202,11 +202,33 @@ class MainViewModel(
         }
     }
 
-    fun addCategory(name: String, type: EntryType, colorHex: String) {
+    fun addCategory(
+        name: String,
+        type: EntryType,
+        colorHex: String,
+        iconKey: String,
+    ) {
         viewModelScope.launch {
-            runCatching { repository.addCategory(name, type, colorHex) }
+            runCatching { repository.addCategory(name, type, colorHex, iconKey) }
                 .onSuccess { mutableEvents.emit("分类已创建") }
                 .onFailure { mutableEvents.emit(it.message ?: "创建分类失败") }
+        }
+    }
+
+    fun updateCategory(
+        category: CategoryEntity,
+        name: String,
+        colorHex: String,
+        iconKey: String,
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                repository.updateCategory(category, name, colorHex, iconKey)
+            }.onSuccess {
+                mutableEvents.emit("分类已更新")
+            }.onFailure {
+                mutableEvents.emit(it.message ?: "更新分类失败")
+            }
         }
     }
 
