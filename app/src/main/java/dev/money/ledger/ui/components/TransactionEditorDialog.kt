@@ -1,6 +1,7 @@
 package dev.money.ledger.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -218,7 +219,11 @@ fun TransactionEditorDialog(
                                 .height(56.dp)
                                 .clickable(onClick = ::openDatePicker),
                             shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surface,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                            ),
                         ) {
                             Row(
                                 modifier = Modifier
@@ -320,6 +325,10 @@ private fun TypeToggle(
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+        ),
     ) {
         Row(
             modifier = Modifier
@@ -336,7 +345,11 @@ private fun TypeToggle(
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
                         .background(
-                            if (active) MaterialTheme.colorScheme.surface else Color.Transparent,
+                            if (active) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.58f)
+                            } else {
+                                Color.Transparent
+                            },
                         )
                         .clickable { onSelect(value) }
                         .padding(vertical = 10.dp),
@@ -365,7 +378,11 @@ private fun AmountDisplay(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.46f),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+        ),
     ) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
             Text(
@@ -450,12 +467,19 @@ private fun QuickCategoryTile(
             .height(44.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(13.dp),
-        color = if (selected) color.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
-        border = if (selected) {
-            androidx.compose.foundation.BorderStroke(1.2.dp, color)
+        color = if (selected) {
+            color.copy(alpha = 0.16f)
         } else {
-            null
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
         },
+        border = BorderStroke(
+            width = if (selected) 1.2.dp else 1.dp,
+            color = if (selected) {
+                color
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            },
+        ),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp),
@@ -496,14 +520,14 @@ private fun MoreCategoriesTile(
         } else {
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
         },
-        border = if (selected) {
-            androidx.compose.foundation.BorderStroke(
-                1.2.dp,
-                MaterialTheme.colorScheme.primary,
-            )
-        } else {
-            null
-        },
+        border = BorderStroke(
+            width = if (selected) 1.2.dp else 1.dp,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            },
+        ),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -528,13 +552,14 @@ private fun MoreCategoriesTile(
 
 @Composable
 private fun CalculatorKeys(
+    modifier: Modifier = Modifier,
     onDigit: (String) -> Unit,
     onDecimal: () -> Unit,
     onOperator: (String) -> Unit,
     onBackspace: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         CalculatorRow {
@@ -613,15 +638,23 @@ private fun CalculatorKey(
         modifier = modifier.height(52.dp),
         shape = RoundedCornerShape(15.dp),
         color = when {
-            danger -> MaterialTheme.colorScheme.errorContainer
+            danger -> MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
             accent -> MaterialTheme.colorScheme.primaryContainer
             else -> MaterialTheme.colorScheme.surface
         },
         contentColor = when {
-            danger -> MaterialTheme.colorScheme.onErrorContainer
+            danger -> MaterialTheme.colorScheme.error
             accent -> MaterialTheme.colorScheme.onPrimaryContainer
             else -> MaterialTheme.colorScheme.onSurface
         },
+        border = BorderStroke(
+            width = 1.dp,
+            color = when {
+                danger -> MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
+                accent -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            },
+        ),
     ) {
         Box(contentAlignment = Alignment.Center) {
             content()

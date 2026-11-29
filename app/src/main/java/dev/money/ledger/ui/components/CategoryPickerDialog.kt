@@ -122,35 +122,42 @@ private fun CategoryPickerTile(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(78.dp)
+            .height(110.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(17.dp),
         color = if (selected) {
             color.copy(alpha = 0.16f)
         } else {
-            MaterialTheme.colorScheme.surface
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
         },
-        border = if (selected) BorderStroke(1.5.dp, color) else null,
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) {
+                color
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            },
+        ),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             CategoryIconBadge(
                 category = category,
-                modifier = Modifier.size(38.dp),
-                iconSize = 20.dp,
+                modifier = Modifier.size(36.dp),
+                iconSize = 19.dp,
             )
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(5.dp))
             Text(
-                text = categoryDisplayName(category.name),
+                text = category.name,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
                 color = if (selected) color else MaterialTheme.colorScheme.onSurface,
             )
         }
