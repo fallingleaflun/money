@@ -49,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -77,8 +76,8 @@ fun TransactionEditorDialog(
     var date by remember { mutableStateOf(LocalDate.now()) }
     var note by remember { mutableStateOf("") }
     var expression by remember { mutableStateOf("") }
+    var showDatePicker by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
-    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val navigationBarHeight = WindowInsets.navigationBars
         .asPaddingValues()
@@ -132,15 +131,7 @@ fun TransactionEditorDialog(
     }
 
     fun openDatePicker() {
-        android.app.DatePickerDialog(
-            context,
-            { _, year, month, day ->
-                date = LocalDate.of(year, month + 1, day)
-            },
-            date.year,
-            date.monthValue - 1,
-            date.dayOfMonth,
-        ).show()
+        showDatePicker = true
     }
 
     Dialog(
@@ -304,6 +295,19 @@ fun TransactionEditorDialog(
                 showCategoryPicker = false
             },
             onDismiss = { showCategoryPicker = false },
+        )
+    }
+
+    if (showDatePicker) {
+        MoneyDatePickerDialog(
+            initialDate = date,
+            title = "选择记账日期",
+            confirmLabel = "使用此日期",
+            onDateSelected = {
+                date = it
+                showDatePicker = false
+            },
+            onDismiss = { showDatePicker = false },
         )
     }
 }

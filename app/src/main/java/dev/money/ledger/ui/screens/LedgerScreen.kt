@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,8 @@ import dev.money.ledger.data.db.TransactionEntity
 import dev.money.ledger.domain.CalculatorEngine
 import dev.money.ledger.domain.StatsCalculator
 import dev.money.ledger.ui.components.CategoryIconBadge
+import dev.money.ledger.ui.components.MoneyDatePickerDialog
+import dev.money.ledger.ui.components.periodSwipe
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -64,9 +67,10 @@ fun LedgerScreen(
     amountsVisible: Boolean,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
-    onCurrentMonth: () -> Unit,
+    onSelectMonth: (LocalDate) -> Unit,
     onDeleteTransaction: (TransactionEntity) -> Unit,
 ) {
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val categoryById = remember(categories) { categories.associateBy { it.id } }
     val expense = transactions
         .filter { it.type == EntryType.EXPENSE }
@@ -80,7 +84,12 @@ fun LedgerScreen(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .periodSwipe(
+                onPrevious = onPreviousMonth,
+                onNext = onNextMonth,
+            ),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
             start = 20.dp,
             end = 20.dp,
@@ -93,7 +102,7 @@ fun LedgerScreen(
                 month = month,
                 onPrevious = onPreviousMonth,
                 onNext = onNextMonth,
-                onCurrent = onCurrentMonth,
+                onPickDate = { showDatePicker = true },
             )
         }
         item {
@@ -128,6 +137,20 @@ fun LedgerScreen(
             }
         }
     }
+
+    if (showDatePicker) {
+        MoneyDatePickerDialog(
+            initialDate = month,
+            title = "选择月份",
+            description = "选择该月中的任意一天，明细会切换到对应月份。",
+            confirmLabel = "查看此月",
+            onDateSelected = {
+                onSelectMonth(it)
+                showDatePicker = false
+            },
+            onDismiss = { showDatePicker = false },
+        )
+    }
 }
 
 @Composable
@@ -135,7 +158,7 @@ private fun MonthNavigator(
     month: LocalDate,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onCurrent: () -> Unit,
+    onPickDate: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -150,7 +173,7 @@ private fun MonthNavigator(
             text = StatsCalculator.monthLabel(month),
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onCurrent),
+                .clickable(onClick = onPickDate),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,

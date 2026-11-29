@@ -28,7 +28,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,11 +49,15 @@ import dev.money.ledger.domain.CategoryStat
 import dev.money.ledger.domain.StatsPeriod
 import dev.money.ledger.domain.StatsRange
 import dev.money.ledger.ui.components.CategoryIconBadge
+import dev.money.ledger.ui.components.MoneyDatePickerDialog
+import dev.money.ledger.ui.components.periodSwipe
+import java.time.LocalDate
 
 @Composable
 fun StatsScreen(
     modifier: Modifier,
     period: StatsPeriod,
+    anchor: LocalDate,
     range: StatsRange,
     transactions: List<TransactionEntity>,
     categoryStats: List<CategoryStat>,
@@ -59,8 +67,9 @@ fun StatsScreen(
     onSelectType: (EntryType) -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onCurrent: () -> Unit,
+    onSelectDate: (LocalDate) -> Unit,
 ) {
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val expense = remember(transactions) {
         transactions.filter { it.type == EntryType.EXPENSE }.sumOf { it.amountMinor }
     }
@@ -70,7 +79,12 @@ fun StatsScreen(
     val selectedTotal = categoryStats.sumOf { it.amountMinor }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .periodSwipe(
+                onPrevious = onPrevious,
+                onNext = onNext,
+            ),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
             start = 20.dp,
             end = 20.dp,
@@ -89,7 +103,7 @@ fun StatsScreen(
                 label = range.label,
                 onPrevious = onPrevious,
                 onNext = onNext,
-                onCurrent = onCurrent,
+                onPickDate = { showDatePicker = true },
             )
         }
         item {
@@ -163,6 +177,26 @@ fun StatsScreen(
             }
         }
     }
+
+    if (showDatePicker) {
+        val (title, description, confirmLabel) = when (period) {
+            StatsPeriod.DAY -> Triple("选择日期", "选择要查看的具体一天。", "查看此日")
+            StatsPeriod.WEEK -> Triple("选择周", "选择该周内的任意一天。", "查看此周")
+            StatsPeriod.MONTH -> Triple("选择月份", "选择该月内的任意一天。", "查看此月")
+            StatsPeriod.YEAR -> Triple("选择年份", "选择该年内的任意一天。", "查看此年")
+        }
+        MoneyDatePickerDialog(
+            initialDate = anchor,
+            title = title,
+            description = description,
+            confirmLabel = confirmLabel,
+            onDateSelected = {
+                onSelectDate(it)
+                showDatePicker = false
+            },
+            onDismiss = { showDatePicker = false },
+        )
+    }
 }
 
 @Composable
@@ -213,7 +247,7 @@ private fun RangeNavigator(
     label: String,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onCurrent: () -> Unit,
+    onPickDate: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -226,7 +260,7 @@ private fun RangeNavigator(
             text = label,
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onCurrent),
+                .clickable(onClick = onPickDate),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,

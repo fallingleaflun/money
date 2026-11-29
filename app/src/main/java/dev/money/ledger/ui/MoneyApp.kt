@@ -60,6 +60,7 @@ fun MoneyApp(
     val currentMonth by viewModel.currentMonth.collectAsStateWithLifecycle()
     val monthTransactions by viewModel.monthTransactions.collectAsStateWithLifecycle()
     val statsRange by viewModel.statsRange.collectAsStateWithLifecycle()
+    val statsAnchor by viewModel.currentStatsAnchor.collectAsStateWithLifecycle()
     val statsTransactions by viewModel.statsTransactions.collectAsStateWithLifecycle()
     val statsPeriod by viewModel.currentStatsPeriod.collectAsStateWithLifecycle()
     val statsType by viewModel.currentStatsType.collectAsStateWithLifecycle()
@@ -149,13 +150,14 @@ fun MoneyApp(
                 amountsVisible = amountsVisible,
                 onPreviousMonth = { viewModel.shiftMonth(-1) },
                 onNextMonth = { viewModel.shiftMonth(1) },
-                onCurrentMonth = viewModel::showCurrentMonth,
+                onSelectMonth = viewModel::selectMonth,
                 onDeleteTransaction = viewModel::deleteTransaction,
             )
 
             AppTab.STATS -> StatsScreen(
                 modifier = Modifier.padding(innerPadding),
                 period = statsPeriod,
+                anchor = statsAnchor,
                 range = statsRange,
                 transactions = statsTransactions,
                 categoryStats = categoryStats,
@@ -165,7 +167,7 @@ fun MoneyApp(
                 onSelectType = viewModel::selectStatsType,
                 onPrevious = { viewModel.shiftStats(-1) },
                 onNext = { viewModel.shiftStats(1) },
-                onCurrent = viewModel::showCurrentStats,
+                onSelectDate = viewModel::selectStatsDate,
             )
 
             AppTab.SETTINGS -> SettingsScreen(

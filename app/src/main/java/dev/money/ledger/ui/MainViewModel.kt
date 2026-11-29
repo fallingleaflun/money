@@ -138,6 +138,10 @@ class MainViewModel(
         monthAnchor.value = LocalDate.now()
     }
 
+    fun selectMonth(date: LocalDate) {
+        monthAnchor.value = date
+    }
+
     fun selectStatsPeriod(period: StatsPeriod) {
         statsPeriod.value = period
     }
@@ -148,6 +152,10 @@ class MainViewModel(
 
     fun showCurrentStats() {
         statsAnchor.value = LocalDate.now()
+    }
+
+    fun selectStatsDate(date: LocalDate) {
+        statsAnchor.value = date
     }
 
     fun selectStatsType(type: EntryType) {
