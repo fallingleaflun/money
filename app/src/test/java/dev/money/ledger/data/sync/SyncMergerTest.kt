@@ -1,6 +1,7 @@
 package dev.money.ledger.data.sync
 
 import dev.money.ledger.data.FinanceSnapshot
+import dev.money.ledger.data.INITIAL_CATEGORY_UPDATED_AT
 import dev.money.ledger.data.db.CategoryEntity
 import dev.money.ledger.data.db.EntryType
 import dev.money.ledger.data.db.TransactionEntity
@@ -25,6 +26,30 @@ class SyncMergerTest {
         assertEquals("restaurant", merged.categories.first { it.id == "food" }.iconKey)
         assertEquals("#4285F4", merged.categories.first { it.id == "food" }.colorHex)
         assertNotNull(merged.categories.firstOrNull { it.id == "travel" })
+    }
+
+    @Test
+    fun `fresh install seed categories yield to synced personal configuration`() {
+        val seeded = category(
+            id = "category-expense-1",
+            name = "餐饮",
+            updatedAt = INITIAL_CATEGORY_UPDATED_AT,
+        )
+        val personal = seeded.copy(
+            name = "工作日午餐",
+            iconKey = "local_cafe",
+            colorHex = "#4285F4",
+            updatedAt = 500,
+        )
+
+        val merged = SyncMerger.merge(
+            local = FinanceSnapshot(listOf(seeded), emptyList()),
+            remote = FinanceSnapshot(listOf(personal), emptyList()),
+        )
+
+        assertEquals("工作日午餐", merged.categories.single().name)
+        assertEquals("local_cafe", merged.categories.single().iconKey)
+        assertEquals("#4285F4", merged.categories.single().colorHex)
     }
 
     @Test

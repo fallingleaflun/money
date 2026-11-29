@@ -15,6 +15,8 @@ data class FinanceSnapshot(
     val transactions: List<TransactionEntity>,
 )
 
+internal const val INITIAL_CATEGORY_UPDATED_AT = 0L
+
 class MoneyRepository(
     private val categoryDao: CategoryDao,
     private val transactionDao: TransactionDao,
@@ -24,8 +26,7 @@ class MoneyRepository(
 
     suspend fun ensureSeeded() {
         if (categoryDao.totalCount() > 0) return
-        val now = System.currentTimeMillis()
-        categoryDao.upsertAll(defaultCategories(now))
+        categoryDao.upsertAll(defaultCategories(INITIAL_CATEGORY_UPDATED_AT))
     }
 
     fun observeTransactions(start: LocalDate, endExclusive: LocalDate): Flow<List<TransactionEntity>> =

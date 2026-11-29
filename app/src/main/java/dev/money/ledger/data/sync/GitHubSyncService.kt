@@ -74,7 +74,8 @@ class GitHubSyncService(
                         mergedTransactions = merged.transactions.count { it.deletedAt == null },
                     )
                     mutableStatus.value = SyncStatus(
-                        message = "同步完成 · ${result.mergedTransactions} 笔账目",
+                        message = "同步完成 · ${result.mergedCategories} 个分类 / " +
+                            "${result.mergedTransactions} 笔账目",
                         successful = true,
                     )
                     return result

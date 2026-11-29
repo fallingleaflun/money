@@ -187,12 +187,12 @@ fun SettingsScreen(
                         Spacer(Modifier.padding(horizontal = 5.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                text = "私有仓库双向同步",
+                                text = "分类配置与账目同步",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                text = "每 6 小时自动检查，也可手动立即同步",
+                                text = "名称、图标、颜色和账目 · 每 6 小时自动同步",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
