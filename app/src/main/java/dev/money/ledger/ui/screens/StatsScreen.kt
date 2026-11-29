@@ -498,9 +498,9 @@ private fun DonutChart(
             if (sweep > 0.2f) {
                 val isSelected = stat.categoryId == selectedCategoryId
                 val arcWidth = if (isSelected) {
-                    strokeWidth + 3.dp.toPx()
+                    strokeWidth + 8.dp.toPx()
                 } else {
-                    strokeWidth - 1.dp.toPx()
+                    strokeWidth - 2.dp.toPx()
                 }
                 val inset = arcWidth / 2f
                 drawArc(
