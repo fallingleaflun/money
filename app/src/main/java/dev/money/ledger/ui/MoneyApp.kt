@@ -57,12 +57,8 @@ fun MoneyApp(
 
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val categoryUsage by viewModel.categoryUsage.collectAsStateWithLifecycle()
-    val currentMonth by viewModel.currentMonth.collectAsStateWithLifecycle()
-    val monthTransactions by viewModel.monthTransactions.collectAsStateWithLifecycle()
-    val statsRange by viewModel.statsRange.collectAsStateWithLifecycle()
-    val statsAnchor by viewModel.currentStatsAnchor.collectAsStateWithLifecycle()
-    val statsTransactions by viewModel.statsTransactions.collectAsStateWithLifecycle()
-    val statsPeriod by viewModel.currentStatsPeriod.collectAsStateWithLifecycle()
+    val monthPageData by viewModel.monthPage.collectAsStateWithLifecycle()
+    val statsPageData by viewModel.statsPage.collectAsStateWithLifecycle()
     val statsType by viewModel.currentStatsType.collectAsStateWithLifecycle()
     val categoryStats by viewModel.categoryStats.collectAsStateWithLifecycle()
     val amountsVisible by viewModel.amountsVisible.collectAsStateWithLifecycle()
@@ -144,8 +140,8 @@ fun MoneyApp(
         when (selectedTab) {
             AppTab.LEDGER -> LedgerScreen(
                 modifier = Modifier.padding(innerPadding),
-                month = currentMonth,
-                transactions = monthTransactions,
+                month = monthPageData.month,
+                transactions = monthPageData.transactions,
                 categories = categories,
                 amountsVisible = amountsVisible,
                 onPreviousMonth = { viewModel.shiftMonth(-1) },
@@ -156,18 +152,18 @@ fun MoneyApp(
 
             AppTab.STATS -> StatsScreen(
                 modifier = Modifier.padding(innerPadding),
-                period = statsPeriod,
-                anchor = statsAnchor,
-                range = statsRange,
-                transactions = statsTransactions,
+                period = statsPageData.period,
+                anchor = statsPageData.anchor,
+                range = statsPageData.range,
+                transactions = statsPageData.transactions,
                 categoryStats = categoryStats,
                 selectedType = statsType,
                 amountsVisible = amountsVisible,
-                onSelectPeriod = viewModel::selectStatsPeriod,
-                onSelectType = viewModel::selectStatsType,
-                onPrevious = { viewModel.shiftStats(-1) },
-                onNext = { viewModel.shiftStats(1) },
-                onSelectDate = viewModel::selectStatsDate,
+                    onSelectPeriod = viewModel::selectStatsPeriod,
+                    onSelectType = viewModel::selectStatsType,
+                    onPrevious = { viewModel.shiftStats(-1) },
+                    onNext = { viewModel.shiftStats(1) },
+                    onSelectDate = viewModel::selectStatsDate,
             )
 
             AppTab.SETTINGS -> SettingsScreen(

@@ -1,5 +1,6 @@
 package dev.money.ledger.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,7 +52,17 @@ import dev.money.ledger.domain.StatsRange
 import dev.money.ledger.ui.components.CategoryIconBadge
 import dev.money.ledger.ui.components.MoneyDatePickerDialog
 import dev.money.ledger.ui.components.periodSwipe
+import dev.money.ledger.ui.components.periodSlideTransition
 import java.time.LocalDate
+
+private data class StatsTransitionPage(
+    val period: StatsPeriod,
+    val range: StatsRange,
+    val transactions: List<TransactionEntity>,
+    val categoryStats: List<CategoryStat>,
+    val selectedType: EntryType,
+    val amountsVisible: Boolean,
+)
 
 @Composable
 fun StatsScreen(
@@ -70,111 +81,55 @@ fun StatsScreen(
     onSelectDate: (LocalDate) -> Unit,
 ) {
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
-    val expense = remember(transactions) {
-        transactions.filter { it.type == EntryType.EXPENSE }.sumOf { it.amountMinor }
-    }
-    val income = remember(transactions) {
-        transactions.filter { it.type == EntryType.INCOME }.sumOf { it.amountMinor }
-    }
-    val selectedTotal = categoryStats.sumOf { it.amountMinor }
-
-    LazyColumn(
+    val page = StatsTransitionPage(
+        period = period,
+        range = range,
+        transactions = transactions,
+        categoryStats = categoryStats,
+        selectedType = selectedType,
+        amountsVisible = amountsVisible,
+    )
+    Column(
         modifier = modifier
             .fillMaxSize()
             .periodSwipe(
                 onPrevious = onPrevious,
                 onNext = onNext,
-            ),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
-            bottom = 32.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            )
+            .padding(horizontal = 20.dp),
     ) {
-        item {
-            PeriodSelector(
-                selected = period,
-                onSelect = onSelectPeriod,
-            )
-        }
-        item {
-            RangeNavigator(
-                label = range.label,
-                onPrevious = onPrevious,
-                onNext = onNext,
-                onPickDate = { showDatePicker = true },
-            )
-        }
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                MiniSummary(
-                    modifier = Modifier.weight(1f),
-                    label = "支出",
-                    amount = expense,
-                    visible = amountsVisible,
+        PeriodSelector(
+            selected = period,
+            onSelect = onSelectPeriod,
+        )
+        Spacer(Modifier.height(14.dp))
+        RangeNavigator(
+            range = range,
+            onPrevious = onPrevious,
+            onNext = onNext,
+            onPickDate = { showDatePicker = true },
+        )
+        Spacer(Modifier.height(14.dp))
+        TypeSelector(
+            selected = selectedType,
+            onSelect = onSelectType,
+        )
+        Spacer(Modifier.height(14.dp))
+        AnimatedContent(
+            targetState = page,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            transitionSpec = {
+                periodSlideTransition(
+                    initialStart = initialState.range.start,
+                    targetStart = targetState.range.start,
                 )
-                MiniSummary(
-                    modifier = Modifier.weight(1f),
-                    label = "收入",
-                    amount = income,
-                    visible = amountsVisible,
-                )
-            }
-        }
-        item {
-            TypeSelector(
-                selected = selectedType,
-                onSelect = onSelectType,
-            )
-        }
-        item {
-            CategoryOverview(
-                stats = categoryStats,
-                total = selectedTotal,
-                type = selectedType,
-                amountsVisible = amountsVisible,
-            )
-        }
-        if (categoryStats.isEmpty()) {
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 44.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = "这个周期还没有${if (selectedType == EntryType.EXPENSE) "支出" else "收入"}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "记录几笔后，这里会按分类汇总。",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        } else {
-            item {
-                Text(
-                    text = "分类明细",
-                    modifier = Modifier.padding(top = 6.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            items(categoryStats, key = { it.categoryId }) { stat ->
-                CategoryDetailRow(
-                    stat = stat,
-                    total = selectedTotal,
-                    visible = amountsVisible,
-                )
-            }
+            },
+            contentKey = { it.period to it.range.start },
+            label = "stats-content",
+        ) { target ->
+            StatsPeriodBody(page = target)
         }
     }
 
@@ -196,6 +151,87 @@ fun StatsScreen(
             },
             onDismiss = { showDatePicker = false },
         )
+    }
+}
+
+@Composable
+private fun StatsPeriodBody(page: StatsTransitionPage) {
+    val expense = remember(page.transactions) {
+        page.transactions.filter { it.type == EntryType.EXPENSE }.sumOf { it.amountMinor }
+    }
+    val income = remember(page.transactions) {
+        page.transactions.filter { it.type == EntryType.INCOME }.sumOf { it.amountMinor }
+    }
+    val selectedTotal = page.categoryStats.sumOf { it.amountMinor }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                MiniSummary(
+                    modifier = Modifier.weight(1f),
+                    label = "支出",
+                    amount = expense,
+                    visible = page.amountsVisible,
+                )
+                MiniSummary(
+                    modifier = Modifier.weight(1f),
+                    label = "收入",
+                    amount = income,
+                    visible = page.amountsVisible,
+                )
+            }
+        }
+        item {
+            CategoryOverview(
+                stats = page.categoryStats,
+                total = selectedTotal,
+                type = page.selectedType,
+                amountsVisible = page.amountsVisible,
+            )
+        }
+        if (page.categoryStats.isEmpty()) {
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 44.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = "这个周期还没有${if (page.selectedType == EntryType.EXPENSE) "支出" else "收入"}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "记录几笔后，这里会按分类汇总。",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        } else {
+            item {
+                Text(
+                    text = "分类明细",
+                    modifier = Modifier.padding(top = 6.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            items(page.categoryStats, key = { it.categoryId }) { stat ->
+                CategoryDetailRow(
+                    stat = stat,
+                    total = selectedTotal,
+                    visible = page.amountsVisible,
+                )
+            }
+        }
     }
 }
 
@@ -244,7 +280,7 @@ private fun PeriodSelector(
 
 @Composable
 private fun RangeNavigator(
-    label: String,
+    range: StatsRange,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onPickDate: () -> Unit,
@@ -256,15 +292,28 @@ private fun RangeNavigator(
         IconButton(onClick = onPrevious) {
             Icon(Icons.Rounded.ChevronLeft, contentDescription = "上一周期")
         }
-        Text(
-            text = label,
-            modifier = Modifier
-                .weight(1f)
-                .clickable(onClick = onPickDate),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-        )
+        AnimatedContent(
+            targetState = range,
+            modifier = Modifier.weight(1f),
+            transitionSpec = {
+                periodSlideTransition(
+                    initialStart = initialState.start,
+                    targetStart = targetState.start,
+                )
+            },
+            contentKey = { it.start },
+            label = "stats-range-label",
+        ) { targetRange ->
+            Text(
+                text = targetRange.label,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onPickDate),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
         IconButton(onClick = onNext) {
             Icon(Icons.Rounded.ChevronRight, contentDescription = "下一周期")
         }

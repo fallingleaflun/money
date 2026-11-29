@@ -33,9 +33,22 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+data class MonthPageData(
+    val month: LocalDate,
+    val transactions: List<TransactionEntity>,
+)
+
+data class StatsPageData(
+    val period: StatsPeriod,
+    val anchor: LocalDate,
+    val range: StatsRange,
+    val transactions: List<TransactionEntity>,
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(
@@ -61,15 +74,16 @@ class MainViewModel(
     private val monthAnchor = MutableStateFlow(LocalDate.now())
     val currentMonth: StateFlow<LocalDate> = monthAnchor.asStateFlow()
 
-    val monthTransactions: StateFlow<List<TransactionEntity>> = monthAnchor
+    val monthPage: StateFlow<MonthPageData> = monthAnchor
         .flatMapLatest { anchor ->
             val range = StatsCalculator.monthRange(anchor)
             repository.observeTransactions(range.start, range.endExclusive)
+                .map { transactions -> MonthPageData(anchor, transactions) }
         }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = emptyList(),
+            initialValue = MonthPageData(LocalDate.now(), emptyList()),
         )
 
     private val statsPeriod = MutableStateFlow(StatsPeriod.MONTH)
@@ -78,33 +92,41 @@ class MainViewModel(
     private val statsAnchor = MutableStateFlow(LocalDate.now())
     val currentStatsAnchor: StateFlow<LocalDate> = statsAnchor.asStateFlow()
 
-    val statsRange: StateFlow<StatsRange> = combine(statsPeriod, statsAnchor) { period, anchor ->
-        StatsCalculator.range(period, anchor)
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = StatsCalculator.range(StatsPeriod.MONTH, LocalDate.now()),
-    )
-
-    val statsTransactions: StateFlow<List<TransactionEntity>> = statsRange
-        .flatMapLatest { range ->
+    val statsPage: StateFlow<StatsPageData> = combine(statsPeriod, statsAnchor) { period, anchor ->
+        period to anchor
+    }
+        .flatMapLatest { (period, anchor) ->
+            val range = StatsCalculator.range(period, anchor)
             repository.observeTransactions(range.start, range.endExclusive)
+                .map { transactions ->
+                    StatsPageData(
+                        period = period,
+                        anchor = anchor,
+                        range = range,
+                        transactions = transactions,
+                    )
+                }
         }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = emptyList(),
+            initialValue = StatsPageData(
+                period = StatsPeriod.MONTH,
+                anchor = LocalDate.now(),
+                range = StatsCalculator.range(StatsPeriod.MONTH, LocalDate.now()),
+                transactions = emptyList(),
+            ),
         )
 
     private val selectedStatsType = MutableStateFlow(EntryType.EXPENSE)
     val currentStatsType: StateFlow<EntryType> = selectedStatsType.asStateFlow()
 
     val categoryStats: StateFlow<List<CategoryStat>> = combine(
-        statsTransactions,
+        statsPage,
         categories,
         selectedStatsType,
-    ) { transactions, allCategories, type ->
-        StatsCalculator.categoryStats(transactions, allCategories, type)
+    ) { page, allCategories, type ->
+        StatsCalculator.categoryStats(page.transactions, allCategories, type)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),

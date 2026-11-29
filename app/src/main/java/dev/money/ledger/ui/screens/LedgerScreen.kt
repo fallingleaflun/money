@@ -1,5 +1,6 @@
 package dev.money.ledger.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,9 +55,17 @@ import dev.money.ledger.domain.StatsCalculator
 import dev.money.ledger.ui.components.CategoryIconBadge
 import dev.money.ledger.ui.components.MoneyDatePickerDialog
 import dev.money.ledger.ui.components.periodSwipe
+import dev.money.ledger.ui.components.periodSlideTransition
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
+
+private data class LedgerTransitionPage(
+    val month: LocalDate,
+    val transactions: List<TransactionEntity>,
+    val categories: List<CategoryEntity>,
+    val amountsVisible: Boolean,
+)
 
 @Composable
 fun LedgerScreen(
@@ -71,70 +80,44 @@ fun LedgerScreen(
     onDeleteTransaction: (TransactionEntity) -> Unit,
 ) {
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
-    val categoryById = remember(categories) { categories.associateBy { it.id } }
-    val expense = transactions
-        .filter { it.type == EntryType.EXPENSE }
-        .sumOf { it.amountMinor }
-    val income = transactions
-        .filter { it.type == EntryType.INCOME }
-        .sumOf { it.amountMinor }
-    val grouped = remember(transactions) {
-        transactions.groupBy { LocalDate.ofEpochDay(it.occurredOnEpochDay) }
-            .toSortedMap(compareByDescending { it })
-    }
-
-    LazyColumn(
+    val page = LedgerTransitionPage(
+        month = month,
+        transactions = transactions,
+        categories = categories,
+        amountsVisible = amountsVisible,
+    )
+    Column(
         modifier = modifier
             .fillMaxSize()
             .periodSwipe(
                 onPrevious = onPreviousMonth,
                 onNext = onNextMonth,
             ),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
-            bottom = 104.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item {
-            MonthNavigator(
-                month = month,
-                onPrevious = onPreviousMonth,
-                onNext = onNextMonth,
-                onPickDate = { showDatePicker = true },
+        MonthNavigator(
+            month = month,
+            onPrevious = onPreviousMonth,
+            onNext = onNextMonth,
+            onPickDate = { showDatePicker = true },
+        )
+        AnimatedContent(
+            targetState = page,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            transitionSpec = {
+                periodSlideTransition(
+                    initialStart = initialState.month.withDayOfMonth(1),
+                    targetStart = targetState.month.withDayOfMonth(1),
+                )
+            },
+            contentKey = { it.month.withDayOfMonth(1) },
+            label = "ledger-content",
+        ) { target ->
+            LedgerPeriodBody(
+                page = target,
+                onDeleteTransaction = onDeleteTransaction,
             )
-        }
-        item {
-            SummaryCard(
-                expense = expense,
-                income = income,
-                visible = amountsVisible,
-            )
-        }
-        if (transactions.isEmpty()) {
-            item {
-                EmptyLedger()
-            }
-        } else {
-            grouped.forEach { (date, rows) ->
-                item(key = "date-$date") {
-                    Text(
-                        text = dateLabel(date),
-                        modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                items(rows, key = { it.id }) { transaction ->
-                    TransactionRow(
-                        transaction = transaction,
-                        category = categoryById[transaction.categoryId],
-                        amountsVisible = amountsVisible,
-                        onDelete = { onDeleteTransaction(transaction) },
-                    )
-                }
-            }
         }
     }
 
@@ -154,6 +137,67 @@ fun LedgerScreen(
 }
 
 @Composable
+private fun LedgerPeriodBody(
+    page: LedgerTransitionPage,
+    onDeleteTransaction: (TransactionEntity) -> Unit,
+) {
+    val categoryById = remember(page.categories) {
+        page.categories.associateBy { it.id }
+    }
+    val expense = page.transactions
+        .filter { it.type == EntryType.EXPENSE }
+        .sumOf { it.amountMinor }
+    val income = page.transactions
+        .filter { it.type == EntryType.INCOME }
+        .sumOf { it.amountMinor }
+    val grouped = remember(page.transactions) {
+        page.transactions.groupBy { LocalDate.ofEpochDay(it.occurredOnEpochDay) }
+            .toSortedMap(compareByDescending { it })
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = 20.dp,
+            end = 20.dp,
+            bottom = 104.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item {
+            SummaryCard(
+                expense = expense,
+                income = income,
+                visible = page.amountsVisible,
+            )
+        }
+        if (page.transactions.isEmpty()) {
+            item {
+                EmptyLedger()
+            }
+        } else {
+            grouped.forEach { (date, rows) ->
+                item(key = "date-$date") {
+                    Text(
+                        text = dateLabel(date),
+                        modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                items(rows, key = { it.id }) { transaction ->
+                    TransactionRow(
+                        transaction = transaction,
+                        category = categoryById[transaction.categoryId],
+                        amountsVisible = page.amountsVisible,
+                        onDelete = { onDeleteTransaction(transaction) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun MonthNavigator(
     month: LocalDate,
     onPrevious: () -> Unit,
@@ -169,15 +213,28 @@ private fun MonthNavigator(
         IconButton(onClick = onPrevious) {
             Icon(Icons.Rounded.ChevronLeft, contentDescription = "上个月")
         }
-        Text(
-            text = StatsCalculator.monthLabel(month),
-            modifier = Modifier
-                .weight(1f)
-                .clickable(onClick = onPickDate),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-        )
+        AnimatedContent(
+            targetState = month,
+            modifier = Modifier.weight(1f),
+            transitionSpec = {
+                periodSlideTransition(
+                    initialStart = initialState.withDayOfMonth(1),
+                    targetStart = targetState.withDayOfMonth(1),
+                )
+            },
+            contentKey = { it.withDayOfMonth(1) },
+            label = "ledger-month-label",
+        ) { targetMonth ->
+            Text(
+                text = StatsCalculator.monthLabel(targetMonth),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onPickDate),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
         IconButton(onClick = onNext) {
             Icon(Icons.Rounded.ChevronRight, contentDescription = "下个月")
         }
