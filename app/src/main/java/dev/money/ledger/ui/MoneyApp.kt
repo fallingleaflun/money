@@ -176,6 +176,9 @@ fun MoneyApp(
                 onOpenCategories = { showCategoryManager = true },
                 onSelectTheme = viewModel::selectTheme,
                 onSelectThemeMode = viewModel::selectThemeMode,
+                onImportBackup = viewModel::importBackup,
+                onExportBackup = viewModel::exportBackup,
+                onExportCsv = viewModel::exportCsv,
                 onSaveSyncConfig = viewModel::saveSyncConfig,
                 onSyncNow = viewModel::syncNow,
             )

@@ -1,9 +1,11 @@
 package dev.money.ledger.ui
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import dev.money.ledger.MoneyApplication
+import dev.money.ledger.data.backup.LedgerBackupCodec
 import dev.money.ledger.data.db.CategoryEntity
 import dev.money.ledger.data.db.EntryType
 import dev.money.ledger.data.db.TransactionEntity
@@ -12,12 +14,15 @@ import dev.money.ledger.data.settings.AppTheme
 import dev.money.ledger.data.settings.SyncConfigView
 import dev.money.ledger.data.settings.ThemeMode
 import dev.money.ledger.data.sync.SyncScheduler
+import dev.money.ledger.data.sync.SyncMerger
 import dev.money.ledger.data.sync.SyncStatus
 import dev.money.ledger.domain.CategoryStat
+import dev.money.ledger.domain.LedgerCsvExporter
 import dev.money.ledger.domain.StatsCalculator
 import dev.money.ledger.domain.StatsPeriod
 import dev.money.ledger.domain.StatsRange
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +34,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(
@@ -38,6 +44,7 @@ class MainViewModel(
     private val syncSettings = application.container.syncSettingsRepository
     private val appearanceSettings = application.container.appearanceSettingsRepository
     private val syncService = application.container.githubSyncService
+    private val backupCodec = LedgerBackupCodec()
 
     val categories: StateFlow<List<CategoryEntity>> = repository.categories.stateIn(
         scope = viewModelScope,
@@ -248,7 +255,85 @@ class MainViewModel(
         }
     }
 
+    fun exportBackup(uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val content = backupCodec.encode(repository.syncSnapshot())
+                    writeText(uri, content)
+                }
+            }.onSuccess {
+                mutableEvents.emit("完整备份已导出")
+            }.onFailure {
+                mutableEvents.emit(it.message ?: "导出备份失败")
+            }
+        }
+    }
+
+    fun exportCsv(uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val content = LedgerCsvExporter.encode(repository.syncSnapshot())
+                    writeText(uri, content)
+                }
+            }.onSuccess {
+                mutableEvents.emit("CSV 账目已导出")
+            }.onFailure {
+                mutableEvents.emit(it.message ?: "导出 CSV 失败")
+            }
+        }
+    }
+
+    fun importBackup(uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                if (syncStatus.value.running) {
+                    error("请等待当前 GitHub 同步完成后再导入")
+                }
+                withContext(Dispatchers.IO) {
+                    val raw = readText(uri)
+                    require(raw.toByteArray(Charsets.UTF_8).size <= MAX_BACKUP_BYTES) {
+                        "备份文件超过 25 MB，无法导入"
+                    }
+                    val imported = backupCodec.decode(raw)
+                    val current = repository.syncSnapshot()
+                    val merged = SyncMerger.merge(
+                        local = imported,
+                        remote = current,
+                    )
+                    repository.applySnapshot(merged)
+                    imported.transactions.count {
+                        it.deletedAt == null
+                    } to merged.transactions.count {
+                        it.deletedAt == null
+                    }
+                }
+            }.onSuccess { (importedCount, totalCount) ->
+                mutableEvents.emit("已导入 $importedCount 笔账目，当前共 $totalCount 笔")
+            }.onFailure {
+                mutableEvents.emit(it.message ?: "导入备份失败")
+            }
+        }
+    }
+
+    private fun writeText(uri: Uri, content: String) {
+        val output = checkNotNull(application.contentResolver.openOutputStream(uri, "wt")) {
+            "无法写入所选文件"
+        }
+        output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
+    }
+
+    private fun readText(uri: Uri): String {
+        val input = checkNotNull(application.contentResolver.openInputStream(uri)) {
+            "无法读取所选文件"
+        }
+        return input.bufferedReader(Charsets.UTF_8).use { it.readText() }
+    }
+
     companion object {
+        private const val MAX_BACKUP_BYTES = 25 * 1024 * 1024
+
         fun factory(application: MoneyApplication): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")

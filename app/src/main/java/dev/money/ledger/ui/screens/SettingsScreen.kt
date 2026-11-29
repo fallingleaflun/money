@@ -1,5 +1,8 @@
 package dev.money.ledger.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,10 +26,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.ImportExport
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -36,6 +41,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,6 +66,7 @@ import dev.money.ledger.data.settings.ThemeMode
 import dev.money.ledger.data.sync.SyncStatus
 import dev.money.ledger.ui.theme.ThemeOption
 import dev.money.ledger.ui.theme.availableThemeOptions
+import java.time.LocalDate
 
 @Composable
 fun SettingsScreen(
@@ -71,6 +78,9 @@ fun SettingsScreen(
     onOpenCategories: () -> Unit,
     onSelectTheme: (AppTheme) -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
+    onImportBackup: (Uri) -> Unit,
+    onExportBackup: (Uri) -> Unit,
+    onExportCsv: (Uri) -> Unit,
     onSaveSyncConfig: (String, String, String, String) -> Unit,
     onSyncNow: () -> Unit,
 ) {
@@ -79,6 +89,23 @@ fun SettingsScreen(
     var branch by rememberSaveable { mutableStateOf("main") }
     var token by rememberSaveable { mutableStateOf("") }
     var tokenVisible by rememberSaveable { mutableStateOf(false) }
+    var showImportConfirmation by rememberSaveable { mutableStateOf(false) }
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        uri?.let(onImportBackup)
+    }
+    val backupExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        uri?.let(onExportBackup)
+    }
+    val csvExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri ->
+        uri?.let(onExportCsv)
+    }
+    val today = LocalDate.now()
 
     LaunchedEffect(syncConfig) {
         owner = syncConfig.owner
@@ -123,6 +150,20 @@ fun SettingsScreen(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                },
+            )
+        }
+        item {
+            SettingsSectionTitle("数据管理")
+        }
+        item {
+            DataManagementCard(
+                onImport = { showImportConfirmation = true },
+                onExportBackup = {
+                    backupExportLauncher.launch("简账备份-$today.json")
+                },
+                onExportCsv = {
+                    csvExportLauncher.launch("简账账目-$today.csv")
                 },
             )
         }
@@ -294,6 +335,116 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
+        }
+    }
+
+    if (showImportConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showImportConfirmation = false },
+            title = { Text("导入账本备份？") },
+            text = {
+                Text("导入会与当前账本合并，不会删除已有账目。重复的账目按相同 ID 合并，请选择之前导出的 JSON 备份。")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showImportConfirmation = false
+                        importLauncher.launch(
+                            arrayOf(
+                                "application/json",
+                                "text/json",
+                                "application/octet-stream",
+                            ),
+                        )
+                    },
+                ) {
+                    Text("选择文件")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showImportConfirmation = false }) {
+                    Text("取消")
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun DataManagementCard(
+    onImport: () -> Unit,
+    onExportBackup: () -> Unit,
+    onExportCsv: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Outlined.ImportExport,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp),
+                ) {
+                    Text(
+                        text = "账本导入与导出",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "JSON 完整备份 · CSV 表格导出",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = "完整备份会保留分类、账目和删除状态，可用于换机或恢复。CSV 适合在 Excel、WPS 中查看。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onImport,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text("导入 JSON")
+                }
+                Button(
+                    onClick = onExportBackup,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text("导出 JSON")
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onExportCsv,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Text("导出 CSV 账目")
+            }
         }
     }
 }
