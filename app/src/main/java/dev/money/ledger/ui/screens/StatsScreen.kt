@@ -377,7 +377,10 @@ private fun CategoryOverview(
             modifier = Modifier.padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier.size(218.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 DonutChart(
                     stats = stats,
                     total = total,
@@ -494,16 +497,16 @@ private fun DonutChart(
             val sweep = stat.amountMinor.toFloat() / total.toFloat() * 360f
             if (sweep > 0.2f) {
                 val isSelected = stat.categoryId == selectedCategoryId
-                val arcWidth = if (isSelected) strokeWidth + 4.dp.toPx() else strokeWidth
+                val arcWidth = if (isSelected) {
+                    strokeWidth + 3.dp.toPx()
+                } else {
+                    strokeWidth - 1.dp.toPx()
+                }
                 val inset = arcWidth / 2f
                 drawArc(
-                    color = if (selectedCategoryId == null || isSelected) {
-                        colors[index]
-                    } else {
-                        colors[index].copy(alpha = 0.62f)
-                    },
-                    startAngle = startAngle + 1.5f,
-                    sweepAngle = (sweep - 3f).coerceAtLeast(0.5f),
+                    color = colors[index],
+                    startAngle = startAngle + 1.2f,
+                    sweepAngle = (sweep - 2.4f).coerceAtLeast(0.4f),
                     useCenter = false,
                     topLeft = Offset(inset, inset),
                     size = size.copy(
@@ -512,7 +515,7 @@ private fun DonutChart(
                     ),
                     style = Stroke(
                         width = arcWidth,
-                        cap = StrokeCap.Round,
+                        cap = StrokeCap.Butt,
                     ),
                 )
             }
