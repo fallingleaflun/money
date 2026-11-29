@@ -8,9 +8,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -25,6 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -70,10 +77,17 @@ fun TransactionEditorDialog(
     var date by remember { mutableStateOf(LocalDate.now()) }
     var note by remember { mutableStateOf("") }
     var expression by remember { mutableStateOf("") }
-    var justCalculated by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val navigationBarHeight = WindowInsets.navigationBars
+        .asPaddingValues()
+        .calculateBottomPadding()
+    val bottomClearance = if (navigationBarHeight > 48.dp) {
+        navigationBarHeight
+    } else {
+        48.dp
+    }
     val rankedCategories = remember(categories, categoryUsage, type) {
         rankCategories(categories, categoryUsage, type)
     }
@@ -89,22 +103,15 @@ fun TransactionEditorDialog(
 
     fun appendDigit(value: String) {
         focusManager.clearFocus()
-        if (justCalculated || expression == "0") {
+        if (expression == "0") {
             expression = value.trimStart('0').ifBlank { "0" }
-            justCalculated = false
             return
         }
         expression += value
-        justCalculated = false
     }
 
     fun appendDecimal() {
         focusManager.clearFocus()
-        if (justCalculated) {
-            expression = "0."
-            justCalculated = false
-            return
-        }
         val currentNumber = expression.takeLastWhile { it.isDigit() || it == '.' }
         if ('.' in currentNumber) return
         expression = when {
@@ -112,12 +119,10 @@ fun TransactionEditorDialog(
             expression.last() in "+−×÷" -> expression + "0."
             else -> expression + "."
         }
-        justCalculated = false
     }
 
     fun appendOperator(operator: String) {
         focusManager.clearFocus()
-        justCalculated = false
         if (expression.isBlank()) return
         expression = when {
             expression.last() in "+−×÷" -> expression.dropLast(1) + operator
@@ -145,7 +150,12 @@ fun TransactionEditorDialog(
         Surface(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing),
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                    ),
+                )
+                .imePadding(),
             color = MaterialTheme.colorScheme.background,
         ) {
             Column(Modifier.fillMaxSize()) {
@@ -165,35 +175,19 @@ fun TransactionEditorDialog(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    TextButton(
-                        onClick = {
-                            val categoryId = selectedCategoryId
-                            val minor = amountMinor
-                            if (minor != null && categoryId.isNotBlank()) {
-                                onSave(type, minor, categoryId, note, date)
-                            }
-                        },
-                        enabled = amountMinor != null && selectedCategoryId.isNotBlank(),
-                    ) {
-                        Text(
-                            text = "记下",
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+                    Spacer(Modifier.width(48.dp))
                 }
 
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .clipToBounds()
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp),
                 ) {
                     TypeToggle(
                         selected = type,
-                        onSelect = {
-                            type = it
-                            justCalculated = false
-                        },
+                        onSelect = { type = it },
                     )
                     Spacer(Modifier.height(18.dp))
                     AmountDisplay(
@@ -222,64 +216,80 @@ fun TransactionEditorDialog(
                         )
                     }
                     Spacer(Modifier.height(14.dp))
-                    CalculatorKeys(
-                        onDigit = ::appendDigit,
-                        onDecimal = ::appendDecimal,
-                        onOperator = ::appendOperator,
-                        onClear = {
-                            expression = ""
-                            justCalculated = false
-                        },
-                        onBackspace = {
-                            expression = expression.dropLast(1)
-                            justCalculated = false
-                        },
-                        onEquals = {
-                            evaluated?.let { result ->
-                                expression = CalculatorEngine.displayValue(result)
-                                justCalculated = true
-                            }
-                        },
-                    )
-                    Spacer(Modifier.height(16.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Surface(
                             modifier = Modifier
-                                .weight(1f)
+                                .weight(2f)
+                                .height(56.dp)
                                 .clickable(onClick = ::openDatePicker),
                             shape = RoundedCornerShape(16.dp),
                             color = MaterialTheme.colorScheme.surface,
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
                                     Icons.Rounded.CalendarMonth,
                                     contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
-                                Spacer(Modifier.padding(horizontal = 5.dp))
+                                Spacer(Modifier.width(4.dp))
                                 Text(
                                     text = date.format(DateTimeFormatter.ofPattern("M月d日")),
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
                                 )
                             }
                         }
                         OutlinedTextField(
                             value = note,
                             onValueChange = { note = it.take(80) },
-                            modifier = Modifier.weight(1.45f),
-                            placeholder = { Text("备注（可选）") },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(56.dp),
+                            placeholder = { Text("备注") },
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp),
                         )
+                        Button(
+                            onClick = {
+                                val categoryId = selectedCategoryId
+                                val minor = amountMinor
+                                if (minor != null && categoryId.isNotBlank()) {
+                                    onSave(type, minor, categoryId, note, date)
+                                }
+                            },
+                            enabled = amountMinor != null && selectedCategoryId.isNotBlank(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(56.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                        ) {
+                            Text("确认", fontWeight = FontWeight.SemiBold)
+                        }
                     }
                     Spacer(Modifier.height(10.dp))
+                    CalculatorKeys(
+                        onDigit = ::appendDigit,
+                        onDecimal = ::appendDecimal,
+                        onOperator = ::appendOperator,
+                        onBackspace = {
+                            expression = expression.dropLast(1)
+                        },
+                    )
+                    Spacer(Modifier.height(10.dp))
                 }
+                Spacer(Modifier.height(bottomClearance))
             }
         }
     }
@@ -517,18 +527,34 @@ private fun CalculatorKeys(
     onDigit: (String) -> Unit,
     onDecimal: () -> Unit,
     onOperator: (String) -> Unit,
-    onClear: () -> Unit,
     onBackspace: () -> Unit,
-    onEquals: () -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         CalculatorRow {
-            CalculatorKey("C", Modifier.weight(1f), onClear)
+            CalculatorKey("×", Modifier.weight(1f), { onOperator("×") }, accent = true)
+            CalculatorKey("7", Modifier.weight(1f), { onDigit("7") })
+            CalculatorKey("8", Modifier.weight(1f), { onDigit("8") })
+            CalculatorKey("9", Modifier.weight(1f), { onDigit("9") })
+        }
+        CalculatorRow {
+            CalculatorKey("÷", Modifier.weight(1f), { onOperator("÷") }, accent = true)
+            CalculatorKey("4", Modifier.weight(1f), { onDigit("4") })
+            CalculatorKey("5", Modifier.weight(1f), { onDigit("5") })
+            CalculatorKey("6", Modifier.weight(1f), { onDigit("6") })
+        }
+        CalculatorRow {
+            CalculatorKey("−", Modifier.weight(1f), { onOperator("−") }, accent = true)
+            CalculatorKey("1", Modifier.weight(1f), { onDigit("1") })
+            CalculatorKey("2", Modifier.weight(1f), { onDigit("2") })
+            CalculatorKey("3", Modifier.weight(1f), { onDigit("3") })
+        }
+        CalculatorRow {
+            CalculatorKey("+", Modifier.weight(1f), { onOperator("+") }, accent = true)
+            CalculatorKey(".", Modifier.weight(1f), onDecimal)
+            CalculatorKey("0", Modifier.weight(1f), { onDigit("0") })
             CalculatorKey(
                 content = {
                     Icon(
@@ -538,32 +564,8 @@ private fun CalculatorKeys(
                 },
                 modifier = Modifier.weight(1f),
                 onClick = onBackspace,
+                danger = true,
             )
-            CalculatorKey("00", Modifier.weight(1f), { onDigit("00") })
-            CalculatorKey("÷", Modifier.weight(1f), { onOperator("÷") }, accent = true)
-        }
-        CalculatorRow {
-            CalculatorKey("7", Modifier.weight(1f), { onDigit("7") })
-            CalculatorKey("8", Modifier.weight(1f), { onDigit("8") })
-            CalculatorKey("9", Modifier.weight(1f), { onDigit("9") })
-            CalculatorKey("×", Modifier.weight(1f), { onOperator("×") }, accent = true)
-        }
-        CalculatorRow {
-            CalculatorKey("4", Modifier.weight(1f), { onDigit("4") })
-            CalculatorKey("5", Modifier.weight(1f), { onDigit("5") })
-            CalculatorKey("6", Modifier.weight(1f), { onDigit("6") })
-            CalculatorKey("−", Modifier.weight(1f), { onOperator("−") }, accent = true)
-        }
-        CalculatorRow {
-            CalculatorKey("1", Modifier.weight(1f), { onDigit("1") })
-            CalculatorKey("2", Modifier.weight(1f), { onDigit("2") })
-            CalculatorKey("3", Modifier.weight(1f), { onDigit("3") })
-            CalculatorKey("+", Modifier.weight(1f), { onOperator("+") }, accent = true)
-        }
-        CalculatorRow {
-            CalculatorKey("0", Modifier.weight(2f), { onDigit("0") })
-            CalculatorKey(".", Modifier.weight(1f), onDecimal)
-            CalculatorKey("=", Modifier.weight(1f), onEquals, accent = true)
         }
     }
 }
@@ -583,12 +585,14 @@ private fun CalculatorKey(
     modifier: Modifier,
     onClick: () -> Unit,
     accent: Boolean = false,
+    danger: Boolean = false,
 ) {
     CalculatorKey(
         content = { Text(label, style = MaterialTheme.typography.titleMedium) },
         modifier = modifier,
         onClick = onClick,
         accent = accent,
+        danger = danger,
     )
 }
 
@@ -598,20 +602,21 @@ private fun CalculatorKey(
     modifier: Modifier,
     onClick: () -> Unit,
     accent: Boolean = false,
+    danger: Boolean = false,
 ) {
     Surface(
         onClick = onClick,
         modifier = modifier.height(52.dp),
         shape = RoundedCornerShape(15.dp),
-        color = if (accent) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surface
+        color = when {
+            danger -> MaterialTheme.colorScheme.errorContainer
+            accent -> MaterialTheme.colorScheme.primaryContainer
+            else -> MaterialTheme.colorScheme.surface
         },
-        contentColor = if (accent) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurface
+        contentColor = when {
+            danger -> MaterialTheme.colorScheme.onErrorContainer
+            accent -> MaterialTheme.colorScheme.onPrimaryContainer
+            else -> MaterialTheme.colorScheme.onSurface
         },
     ) {
         Box(contentAlignment = Alignment.Center) {
