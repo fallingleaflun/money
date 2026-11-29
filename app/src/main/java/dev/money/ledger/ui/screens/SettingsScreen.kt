@@ -1,0 +1,319 @@
+package dev.money.ledger.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import dev.money.ledger.data.db.CategoryEntity
+import dev.money.ledger.data.db.EntryType
+import dev.money.ledger.data.settings.SyncConfigView
+import dev.money.ledger.data.sync.SyncStatus
+
+@Composable
+fun SettingsScreen(
+    modifier: Modifier,
+    categories: List<CategoryEntity>,
+    syncConfig: SyncConfigView,
+    syncStatus: SyncStatus,
+    onOpenCategories: () -> Unit,
+    onSaveSyncConfig: (String, String, String, String) -> Unit,
+    onSyncNow: () -> Unit,
+) {
+    var owner by rememberSaveable { mutableStateOf("") }
+    var repo by rememberSaveable { mutableStateOf("") }
+    var branch by rememberSaveable { mutableStateOf("main") }
+    var token by rememberSaveable { mutableStateOf("") }
+    var tokenVisible by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(syncConfig) {
+        owner = syncConfig.owner
+        repo = syncConfig.repo
+        branch = syncConfig.branch
+    }
+
+    val expenseCategories = categories.count { it.type == EntryType.EXPENSE }
+    val incomeCategories = categories.count { it.type == EntryType.INCOME }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = 20.dp,
+            end = 20.dp,
+            bottom = 32.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            SettingsSectionTitle("账本设置")
+        }
+        item {
+            SettingsCard(
+                modifier = Modifier.clickable(onClick = onOpenCategories),
+                icon = { Icon(Icons.Outlined.Category, contentDescription = null) },
+                title = "分类管理",
+                subtitle = "$expenseCategories 个支出分类 · $incomeCategories 个收入分类",
+                trailing = {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+        }
+
+        item {
+            SettingsSectionTitle("GitHub 同步")
+        }
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Column(Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Outlined.CloudSync,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.padding(horizontal = 5.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = "私有仓库双向同步",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = "每 6 小时自动检查，也可手动立即同步",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(18.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = owner,
+                            onValueChange = { owner = it.trim() },
+                            modifier = Modifier.weight(1f),
+                            label = { Text("Owner") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                        )
+                        OutlinedTextField(
+                            value = repo,
+                            onValueChange = { repo = it.trim() },
+                            modifier = Modifier.weight(1.2f),
+                            label = { Text("仓库") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = branch,
+                        onValueChange = { branch = it.trim() },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("分支") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = token,
+                        onValueChange = { token = it.trim() },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = {
+                            Text(
+                                if (syncConfig.hasToken) "PAT（留空则保持不变）" else "Fine-grained PAT",
+                            )
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        visualTransformation = if (tokenVisible) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { tokenVisible = !tokenVisible }) {
+                                Icon(
+                                    if (tokenVisible) {
+                                        Icons.Rounded.VisibilityOff
+                                    } else {
+                                        Icons.Rounded.Visibility
+                                    },
+                                    contentDescription = if (tokenVisible) "隐藏 PAT" else "显示 PAT",
+                                )
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "PAT 只授予该仓库 Contents: Read and write。Token 使用 Android Keystore 加密；仓库中的账目 JSON 为明文。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = { onSaveSyncConfig(owner, repo, branch, token) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Text("保存配置")
+                        }
+                        Button(
+                            onClick = onSyncNow,
+                            enabled = !syncStatus.running,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            if (syncStatus.running) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                            } else {
+                                Text("立即同步")
+                            }
+                        }
+                    }
+                    syncStatus.message?.let { message ->
+                        Spacer(Modifier.height(12.dp))
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = when (syncStatus.successful) {
+                                true -> MaterialTheme.colorScheme.primaryContainer
+                                false -> MaterialTheme.colorScheme.errorContainer
+                                null -> MaterialTheme.colorScheme.surfaceVariant
+                            },
+                        ) {
+                            Text(
+                                text = message,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = when (syncStatus.successful) {
+                                    true -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    false -> MaterialTheme.colorScheme.onErrorContainer
+                                    null -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Text(
+                text = "简账 0.1.0 · 数据优先保存在本机",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsSectionTitle(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier.padding(top = 4.dp),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun SettingsCard(
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit,
+    title: String,
+    subtitle: String,
+    trailing: @Composable () -> Unit,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            icon()
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            trailing()
+        }
+    }
+}
