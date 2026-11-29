@@ -2,7 +2,6 @@ package dev.money.ledger.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
@@ -45,18 +46,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.money.ledger.data.db.CategoryEntity
+import dev.money.ledger.data.db.CategoryUsage
 import dev.money.ledger.data.db.EntryType
 import dev.money.ledger.domain.CalculatorEngine
+import dev.money.ledger.domain.rankCategories
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 @Composable
 fun TransactionEditorDialog(
     categories: List<CategoryEntity>,
+    categoryUsage: List<CategoryUsage>,
     onDismiss: () -> Unit,
     onSave: (EntryType, Long, String, String, LocalDate) -> Unit,
 ) {
@@ -66,16 +71,19 @@ fun TransactionEditorDialog(
     var note by remember { mutableStateOf("") }
     var expression by remember { mutableStateOf("") }
     var justCalculated by remember { mutableStateOf(false) }
+    var showCategoryPicker by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
-    val categoryScroll = rememberScrollState()
-    val visibleCategories = categories.filter { it.type == type }
+    val rankedCategories = remember(categories, categoryUsage, type) {
+        rankCategories(categories, categoryUsage, type)
+    }
+    val visibleCategories = rankedCategories.take(7)
     val evaluated = remember(expression) { CalculatorEngine.evaluate(expression) }
     val amountMinor = evaluated?.let(CalculatorEngine::toMinorUnits)
 
-    LaunchedEffect(type, categories) {
-        if (visibleCategories.none { it.id == selectedCategoryId }) {
-            selectedCategoryId = visibleCategories.firstOrNull()?.id.orEmpty()
+    LaunchedEffect(type, rankedCategories) {
+        if (rankedCategories.none { it.id == selectedCategoryId }) {
+            selectedCategoryId = rankedCategories.firstOrNull()?.id.orEmpty()
         }
     }
 
@@ -191,14 +199,6 @@ fun TransactionEditorDialog(
                     AmountDisplay(
                         expression = expression,
                         evaluated = evaluated,
-                        onClear = {
-                            expression = ""
-                            justCalculated = false
-                        },
-                        onBackspace = {
-                            expression = expression.dropLast(1)
-                            justCalculated = false
-                        },
                     )
                     Spacer(Modifier.height(18.dp))
                     Text(
@@ -207,28 +207,41 @@ fun TransactionEditorDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(categoryScroll),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        visibleCategories.forEach { category ->
-                            CategoryChip(
-                                category = category,
-                                selected = category.id == selectedCategoryId,
-                                onClick = { selectedCategoryId = category.id },
-                            )
-                        }
-                    }
-                    if (visibleCategories.isEmpty()) {
+                    if (rankedCategories.isEmpty()) {
                         Text(
                             text = "还没有可用分类，请先在设置中创建。",
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium,
                         )
+                    } else {
+                        CategoryQuickGrid(
+                            categories = visibleCategories,
+                            selectedCategoryId = selectedCategoryId,
+                            onSelect = { selectedCategoryId = it.id },
+                            onMore = { showCategoryPicker = true },
+                        )
                     }
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(14.dp))
+                    CalculatorKeys(
+                        onDigit = ::appendDigit,
+                        onDecimal = ::appendDecimal,
+                        onOperator = ::appendOperator,
+                        onClear = {
+                            expression = ""
+                            justCalculated = false
+                        },
+                        onBackspace = {
+                            expression = expression.dropLast(1)
+                            justCalculated = false
+                        },
+                        onEquals = {
+                            evaluated?.let { result ->
+                                expression = CalculatorEngine.displayValue(result)
+                                justCalculated = true
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(16.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -265,16 +278,23 @@ fun TransactionEditorDialog(
                             shape = RoundedCornerShape(16.dp),
                         )
                     }
-                    Spacer(Modifier.height(12.dp))
-                    CalculatorKeys(
-                        onDigit = ::appendDigit,
-                        onDecimal = ::appendDecimal,
-                        onOperator = ::appendOperator,
-                    )
                     Spacer(Modifier.height(10.dp))
                 }
             }
         }
+    }
+
+    if (showCategoryPicker) {
+        CategoryPickerDialog(
+            categories = rankedCategories,
+            type = type,
+            selectedCategoryId = selectedCategoryId,
+            onSelect = { category ->
+                selectedCategoryId = category.id
+                showCategoryPicker = false
+            },
+            onDismiss = { showCategoryPicker = false },
+        )
     }
 }
 
@@ -327,8 +347,6 @@ private fun TypeToggle(
 private fun AmountDisplay(
     expression: String,
     evaluated: java.math.BigDecimal?,
-    onClear: () -> Unit,
-    onBackspace: () -> Unit,
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -336,54 +354,18 @@ private fun AmountDisplay(
         color = MaterialTheme.colorScheme.surface,
     ) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
-            Row(
+            Text(
+                text = expression.ifBlank { "0" },
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable(onClick = onClear),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "C",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                Spacer(Modifier.padding(horizontal = 4.dp))
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable(onClick = onBackspace),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.Backspace,
-                        contentDescription = "退格",
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                Text(
-                    text = expression.ifBlank { "0" },
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 12.dp),
-                    textAlign = TextAlign.End,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = if (evaluated == null) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    maxLines = 2,
-                )
-            }
+                textAlign = TextAlign.End,
+                style = MaterialTheme.typography.headlineSmall,
+                color = if (evaluated == null) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                maxLines = 2,
+            )
             Spacer(Modifier.height(4.dp))
             Text(
                 text = evaluated?.let(CalculatorEngine::displayValue) ?: " ",
@@ -398,39 +380,134 @@ private fun AmountDisplay(
 }
 
 @Composable
-private fun CategoryChip(
+private fun CategoryQuickGrid(
+    categories: List<CategoryEntity>,
+    selectedCategoryId: String,
+    onSelect: (CategoryEntity) -> Unit,
+    onMore: () -> Unit,
+) {
+    val selectedOutsideQuickGrid = categories.none { it.id == selectedCategoryId }
+    val slots = buildList {
+        addAll(categories.map(QuickCategorySlot::Category))
+        add(QuickCategorySlot.More)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        slots.chunked(4).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                repeat(4) { index ->
+                    when (val slot = row.getOrNull(index)) {
+                        is QuickCategorySlot.Category -> QuickCategoryTile(
+                            category = slot.category,
+                            selected = slot.category.id == selectedCategoryId,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onSelect(slot.category) },
+                        )
+                        QuickCategorySlot.More -> MoreCategoriesTile(
+                            modifier = Modifier.weight(1f),
+                            selected = selectedOutsideQuickGrid,
+                            onClick = onMore,
+                        )
+                        null -> Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private sealed interface QuickCategorySlot {
+    data class Category(val category: CategoryEntity) : QuickCategorySlot
+    data object More : QuickCategorySlot
+}
+
+@Composable
+private fun QuickCategoryTile(
     category: CategoryEntity,
     selected: Boolean,
+    modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    val color = runCatching {
-        Color(android.graphics.Color.parseColor(category.colorHex))
-    }.getOrDefault(MaterialTheme.colorScheme.primary)
+    val color = categoryColor(category)
     Surface(
-        modifier = Modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) color.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surface,
+        modifier = modifier
+            .height(44.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(13.dp),
+        color = if (selected) color.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
         border = if (selected) {
-            androidx.compose.foundation.BorderStroke(1.dp, color)
+            androidx.compose.foundation.BorderStroke(1.2.dp, color)
         } else {
             null
         },
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
         ) {
             Box(
                 modifier = Modifier
+                    .size(7.dp)
                     .clip(CircleShape)
-                    .background(color)
-                    .padding(4.dp),
+                    .background(color),
             )
-            Spacer(Modifier.padding(horizontal = 3.dp))
+            Spacer(Modifier.width(5.dp))
             Text(
-                text = category.name,
-                color = if (selected) color else MaterialTheme.colorScheme.onSurface,
+                text = categoryDisplayName(category.name),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) color else MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MoreCategoriesTile(
+    modifier: Modifier,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = modifier
+            .height(44.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(13.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        },
+        border = if (selected) {
+            androidx.compose.foundation.BorderStroke(
+                1.2.dp,
+                MaterialTheme.colorScheme.primary,
+            )
+        } else {
+            null
+        },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                Icons.Rounded.Apps,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text = "更多",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
     }
@@ -441,30 +518,53 @@ private fun CalculatorKeys(
     onDigit: (String) -> Unit,
     onDecimal: () -> Unit,
     onOperator: (String) -> Unit,
+    onClear: () -> Unit,
+    onBackspace: () -> Unit,
+    onEquals: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+            .padding(horizontal = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        listOf(
-            listOf("7", "8", "9") to "÷",
-            listOf("4", "5", "6") to "×",
-            listOf("1", "2", "3") to "−",
-        ).forEach { (row, operator) ->
-            CalculatorRow {
-                row.forEach { digit ->
-                    CalculatorKey(digit, Modifier.weight(1f), { onDigit(digit) })
-                }
-                CalculatorKey(operator, Modifier.weight(1f), { onOperator(operator) }, accent = true)
-            }
+        CalculatorRow {
+            CalculatorKey("C", Modifier.weight(1f), onClear)
+            CalculatorKey(
+                content = {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.Backspace,
+                        contentDescription = "退格",
+                    )
+                },
+                modifier = Modifier.weight(1f),
+                onClick = onBackspace,
+            )
+            CalculatorKey("00", Modifier.weight(1f), { onDigit("00") })
+            CalculatorKey("÷", Modifier.weight(1f), { onOperator("÷") }, accent = true)
+        }
+        CalculatorRow {
+            CalculatorKey("7", Modifier.weight(1f), { onDigit("7") })
+            CalculatorKey("8", Modifier.weight(1f), { onDigit("8") })
+            CalculatorKey("9", Modifier.weight(1f), { onDigit("9") })
+            CalculatorKey("×", Modifier.weight(1f), { onOperator("×") }, accent = true)
+        }
+        CalculatorRow {
+            CalculatorKey("4", Modifier.weight(1f), { onDigit("4") })
+            CalculatorKey("5", Modifier.weight(1f), { onDigit("5") })
+            CalculatorKey("6", Modifier.weight(1f), { onDigit("6") })
+            CalculatorKey("−", Modifier.weight(1f), { onOperator("−") }, accent = true)
+        }
+        CalculatorRow {
+            CalculatorKey("1", Modifier.weight(1f), { onDigit("1") })
+            CalculatorKey("2", Modifier.weight(1f), { onDigit("2") })
+            CalculatorKey("3", Modifier.weight(1f), { onDigit("3") })
+            CalculatorKey("+", Modifier.weight(1f), { onOperator("+") }, accent = true)
         }
         CalculatorRow {
             CalculatorKey("0", Modifier.weight(2f), { onDigit("0") })
-            CalculatorKey("00", Modifier.weight(1f), { onDigit("00") })
             CalculatorKey(".", Modifier.weight(1f), onDecimal)
-            CalculatorKey("+", Modifier.weight(1f), { onOperator("+") }, accent = true)
+            CalculatorKey("=", Modifier.weight(1f), onEquals, accent = true)
         }
     }
 }
@@ -502,7 +602,7 @@ private fun CalculatorKey(
 ) {
     Surface(
         onClick = onClick,
-            modifier = modifier.height(44.dp),
+        modifier = modifier.height(52.dp),
         shape = RoundedCornerShape(15.dp),
         color = if (accent) {
             MaterialTheme.colorScheme.primaryContainer

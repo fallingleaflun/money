@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import dev.money.ledger.MoneyApplication
 import dev.money.ledger.data.backup.LedgerBackupCodec
 import dev.money.ledger.data.db.CategoryEntity
+import dev.money.ledger.data.db.CategoryUsage
 import dev.money.ledger.data.db.EntryType
 import dev.money.ledger.data.db.TransactionEntity
 import dev.money.ledger.data.settings.AppearanceSettings
@@ -47,6 +48,11 @@ class MainViewModel(
     private val backupCodec = LedgerBackupCodec()
 
     val categories: StateFlow<List<CategoryEntity>> = repository.categories.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList(),
+    )
+    val categoryUsage: StateFlow<List<CategoryUsage>> = repository.categoryUsage.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = emptyList(),

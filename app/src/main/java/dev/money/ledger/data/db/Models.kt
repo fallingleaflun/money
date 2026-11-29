@@ -48,3 +48,9 @@ data class TransactionEntity(
     val deletedAt: Long? = null,
 )
 
+data class CategoryUsage(
+    val categoryId: String,
+    val useCount: Int,
+    val lastUsedAt: Long,
+)
+

@@ -63,6 +63,16 @@ interface TransactionDao {
 
     @Query(
         """
+        SELECT categoryId, COUNT(*) AS useCount, MAX(createdAt) AS lastUsedAt
+        FROM transactions
+        WHERE deletedAt IS NULL
+        GROUP BY categoryId
+        """,
+    )
+    fun observeCategoryUsage(): Flow<List<CategoryUsage>>
+
+    @Query(
+        """
         SELECT COUNT(*) FROM transactions
         WHERE categoryId = :categoryId AND deletedAt IS NULL
         """,

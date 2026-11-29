@@ -56,6 +56,7 @@ fun MoneyApp(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val categoryUsage by viewModel.categoryUsage.collectAsStateWithLifecycle()
     val currentMonth by viewModel.currentMonth.collectAsStateWithLifecycle()
     val monthTransactions by viewModel.monthTransactions.collectAsStateWithLifecycle()
     val statsRange by viewModel.statsRange.collectAsStateWithLifecycle()
@@ -188,6 +189,7 @@ fun MoneyApp(
     if (showTransactionEditor) {
         TransactionEditorDialog(
             categories = categories,
+            categoryUsage = categoryUsage,
             onDismiss = { showTransactionEditor = false },
             onSave = { type, amountMinor, categoryId, note, date ->
                 viewModel.addTransaction(

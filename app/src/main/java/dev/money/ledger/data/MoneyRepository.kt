@@ -2,6 +2,7 @@ package dev.money.ledger.data
 
 import dev.money.ledger.data.db.CategoryDao
 import dev.money.ledger.data.db.CategoryEntity
+import dev.money.ledger.data.db.CategoryUsage
 import dev.money.ledger.data.db.EntryType
 import dev.money.ledger.data.db.TransactionDao
 import dev.money.ledger.data.db.TransactionEntity
@@ -19,6 +20,7 @@ class MoneyRepository(
     private val transactionDao: TransactionDao,
 ) {
     val categories: Flow<List<CategoryEntity>> = categoryDao.observeAll()
+    val categoryUsage: Flow<List<CategoryUsage>> = transactionDao.observeCategoryUsage()
 
     suspend fun ensureSeeded() {
         if (categoryDao.totalCount() > 0) return
