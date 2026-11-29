@@ -56,6 +56,7 @@ import dev.money.ledger.domain.CategoryStat
 import dev.money.ledger.domain.StatsPeriod
 import dev.money.ledger.domain.StatsRange
 import dev.money.ledger.ui.components.CategoryIconBadge
+import dev.money.ledger.ui.components.CategoryTransactionsDialog
 import dev.money.ledger.ui.components.MoneyDatePickerDialog
 import dev.money.ledger.ui.components.periodSwipe
 import dev.money.ledger.ui.components.periodSlideTransition
@@ -91,6 +92,7 @@ fun StatsScreen(
 ) {
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var selectedCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     val page = StatsTransitionPage(
         period = period,
         range = range,
@@ -101,6 +103,7 @@ fun StatsScreen(
     )
     LaunchedEffect(page.period, page.range.start, page.selectedType) {
         selectedCategoryId = null
+        detailCategoryId = null
     }
     Column(
         modifier = modifier
@@ -146,8 +149,29 @@ fun StatsScreen(
                 page = target,
                 selectedCategoryId = selectedCategoryId,
                 onSelectCategory = { selectedCategoryId = it },
+                onOpenCategoryDetails = { detailCategoryId = it },
             )
         }
+    }
+
+    val detailCategory = page.categoryStats.firstOrNull {
+        it.categoryId == detailCategoryId
+    }
+    if (detailCategory != null) {
+        val total = page.categoryStats.sumOf { it.amountMinor }
+        val percentage = if (total > 0) {
+            (detailCategory.amountMinor.toFloat() / total * 100).roundToInt()
+        } else {
+            0
+        }
+        CategoryTransactionsDialog(
+            category = detailCategory,
+            periodLabel = page.range.label,
+            percentage = percentage,
+            transactions = page.transactions,
+            amountsVisible = page.amountsVisible,
+            onDismiss = { detailCategoryId = null },
+        )
     }
 
     if (showDatePicker) {
@@ -176,6 +200,7 @@ private fun StatsPeriodBody(
     page: StatsTransitionPage,
     selectedCategoryId: String?,
     onSelectCategory: (String?) -> Unit,
+    onOpenCategoryDetails: (String) -> Unit,
 ) {
     val selectedTotal = page.categoryStats.sumOf { it.amountMinor }
     val displayedStats = remember(page.categoryStats, selectedCategoryId) {
@@ -242,7 +267,7 @@ private fun StatsPeriodBody(
                     total = selectedTotal,
                     visible = page.amountsVisible,
                     selected = stat.categoryId == selectedCategoryId,
-                    onClick = { chooseCategory(stat.categoryId) },
+                    onClick = { onOpenCategoryDetails(stat.categoryId) },
                 )
             }
         }
