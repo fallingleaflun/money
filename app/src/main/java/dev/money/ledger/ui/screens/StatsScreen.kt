@@ -1,9 +1,12 @@
 package dev.money.ledger.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -29,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -54,6 +60,9 @@ import dev.money.ledger.ui.components.MoneyDatePickerDialog
 import dev.money.ledger.ui.components.periodSwipe
 import dev.money.ledger.ui.components.periodSlideTransition
 import java.time.LocalDate
+import kotlin.math.atan2
+import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 private data class StatsTransitionPage(
     val period: StatsPeriod,
@@ -81,6 +90,7 @@ fun StatsScreen(
     onSelectDate: (LocalDate) -> Unit,
 ) {
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var selectedCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     val page = StatsTransitionPage(
         period = period,
         range = range,
@@ -89,6 +99,9 @@ fun StatsScreen(
         selectedType = selectedType,
         amountsVisible = amountsVisible,
     )
+    LaunchedEffect(page.period, page.range.start, page.selectedType) {
+        selectedCategoryId = null
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -129,7 +142,11 @@ fun StatsScreen(
             contentKey = { it.period to it.range.start },
             label = "stats-content",
         ) { target ->
-            StatsPeriodBody(page = target)
+            StatsPeriodBody(
+                page = target,
+                selectedCategoryId = selectedCategoryId,
+                onSelectCategory = { selectedCategoryId = it },
+            )
         }
     }
 
@@ -155,44 +172,39 @@ fun StatsScreen(
 }
 
 @Composable
-private fun StatsPeriodBody(page: StatsTransitionPage) {
-    val expense = remember(page.transactions) {
-        page.transactions.filter { it.type == EntryType.EXPENSE }.sumOf { it.amountMinor }
-    }
-    val income = remember(page.transactions) {
-        page.transactions.filter { it.type == EntryType.INCOME }.sumOf { it.amountMinor }
-    }
+private fun StatsPeriodBody(
+    page: StatsTransitionPage,
+    selectedCategoryId: String?,
+    onSelectCategory: (String?) -> Unit,
+) {
     val selectedTotal = page.categoryStats.sumOf { it.amountMinor }
+    val displayedStats = remember(page.categoryStats, selectedCategoryId) {
+        val selected = page.categoryStats.firstOrNull { it.categoryId == selectedCategoryId }
+        if (selected == null) {
+            page.categoryStats
+        } else {
+            listOf(selected) + page.categoryStats.filterNot {
+                it.categoryId == selected.categoryId
+            }
+        }
+    }
+    fun chooseCategory(categoryId: String) {
+        val nextSelection = if (selectedCategoryId == categoryId) null else categoryId
+        onSelectCategory(nextSelection)
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                MiniSummary(
-                    modifier = Modifier.weight(1f),
-                    label = "支出",
-                    amount = expense,
-                    visible = page.amountsVisible,
-                )
-                MiniSummary(
-                    modifier = Modifier.weight(1f),
-                    label = "收入",
-                    amount = income,
-                    visible = page.amountsVisible,
-                )
-            }
-        }
-        item {
             CategoryOverview(
                 stats = page.categoryStats,
                 total = selectedTotal,
                 type = page.selectedType,
                 amountsVisible = page.amountsVisible,
+                selectedCategoryId = selectedCategoryId,
+                onSelectCategory = ::chooseCategory,
             )
         }
         if (page.categoryStats.isEmpty()) {
@@ -224,11 +236,13 @@ private fun StatsPeriodBody(page: StatsTransitionPage) {
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-            items(page.categoryStats, key = { it.categoryId }) { stat ->
+            items(displayedStats, key = { it.categoryId }) { stat ->
                 CategoryDetailRow(
                     stat = stat,
                     total = selectedTotal,
                     visible = page.amountsVisible,
+                    selected = stat.categoryId == selectedCategoryId,
+                    onClick = { chooseCategory(stat.categoryId) },
                 )
             }
         }
@@ -321,34 +335,6 @@ private fun RangeNavigator(
 }
 
 @Composable
-private fun MiniSummary(
-    modifier: Modifier,
-    label: String,
-    amount: Long,
-    visible: Boolean,
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(5.dp))
-            Text(
-                text = if (visible) CalculatorEngine.formatMoney(amount) else "¥ ••••",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-    }
-}
-
-@Composable
 private fun TypeSelector(
     selected: EntryType,
     onSelect: (EntryType) -> Unit,
@@ -373,7 +359,15 @@ private fun CategoryOverview(
     total: Long,
     type: EntryType,
     amountsVisible: Boolean,
+    selectedCategoryId: String?,
+    onSelectCategory: (String) -> Unit,
 ) {
+    val selected = stats.firstOrNull { it.categoryId == selectedCategoryId }
+    val selectedFraction = if (selected != null && total > 0) {
+        selected.amountMinor.toFloat() / total.toFloat()
+    } else {
+        0f
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
@@ -387,23 +381,54 @@ private fun CategoryOverview(
                 DonutChart(
                     stats = stats,
                     total = total,
+                    selectedCategoryId = selectedCategoryId,
+                    onSelectCategory = onSelectCategory,
                 )
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = if (type == EntryType.EXPENSE) "总支出" else "总收入",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = if (amountsVisible) {
-                            CalculatorEngine.formatMoney(total)
-                        } else {
-                            "¥ ••••"
-                        },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
+                Column(
+                    modifier = Modifier.width(138.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (selected == null) {
+                        Text(
+                            text = if (type == EntryType.EXPENSE) "总支出" else "总收入",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = if (amountsVisible) {
+                                CalculatorEngine.formatMoney(total)
+                            } else {
+                                "¥ ••••"
+                            },
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    } else {
+                        Text(
+                            text = selected.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = parseColor(selected.colorHex),
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = if (amountsVisible) {
+                                CalculatorEngine.formatMoney(selected.amountMinor)
+                            } else {
+                                "¥ ••••"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "${(selectedFraction * 100).roundToInt()}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
@@ -414,12 +439,42 @@ private fun CategoryOverview(
 private fun DonutChart(
     stats: List<CategoryStat>,
     total: Long,
+    selectedCategoryId: String?,
+    onSelectCategory: (String) -> Unit,
 ) {
     val emptyColor = MaterialTheme.colorScheme.surfaceVariant
     val colors = remember(stats) {
         stats.map { parseColor(it.colorHex) }
     }
-    Canvas(modifier = Modifier.size(192.dp)) {
+    Canvas(
+        modifier = Modifier
+            .size(218.dp)
+            .pointerInput(stats, total, onSelectCategory) {
+                detectTapGestures { tap ->
+                    if (total <= 0) return@detectTapGestures
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val strokeWidth = 25.dp.toPx()
+                    val radius = size.width / 2f - strokeWidth / 2f
+                    val distance = hypot(tap.x - center.x, tap.y - center.y)
+                    if (kotlin.math.abs(distance - radius) > strokeWidth * 0.85f) {
+                        return@detectTapGestures
+                    }
+                    val rawAngle = Math.toDegrees(
+                        atan2(tap.y - center.y, tap.x - center.x).toDouble(),
+                    )
+                    val angle = (rawAngle + 90 + 360) % 360
+                    var cumulative = 0.0
+                    for (stat in stats) {
+                        val sweep = stat.amountMinor.toDouble() / total.toDouble() * 360
+                        if (angle >= cumulative && angle < cumulative + sweep) {
+                            onSelectCategory(stat.categoryId)
+                            return@detectTapGestures
+                        }
+                        cumulative += sweep
+                    }
+                }
+            },
+    ) {
         val strokeWidth = 25.dp.toPx()
         drawArc(
             color = emptyColor,
@@ -438,17 +493,27 @@ private fun DonutChart(
         stats.forEachIndexed { index, stat ->
             val sweep = stat.amountMinor.toFloat() / total.toFloat() * 360f
             if (sweep > 0.2f) {
+                val isSelected = stat.categoryId == selectedCategoryId
+                val arcWidth = if (isSelected) strokeWidth + 4.dp.toPx() else strokeWidth
+                val inset = arcWidth / 2f
                 drawArc(
-                    color = colors[index],
+                    color = if (selectedCategoryId == null || isSelected) {
+                        colors[index]
+                    } else {
+                        colors[index].copy(alpha = 0.62f)
+                    },
                     startAngle = startAngle + 1.5f,
                     sweepAngle = (sweep - 3f).coerceAtLeast(0.5f),
                     useCenter = false,
-                    topLeft = Offset(strokeWidth / 2, strokeWidth / 2),
+                    topLeft = Offset(inset, inset),
                     size = size.copy(
-                        width = size.width - strokeWidth,
-                        height = size.height - strokeWidth,
+                        width = size.width - arcWidth,
+                        height = size.height - arcWidth,
                     ),
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+                    style = Stroke(
+                        width = arcWidth,
+                        cap = StrokeCap.Round,
+                    ),
                 )
             }
             startAngle += sweep
@@ -461,12 +526,20 @@ private fun CategoryDetailRow(
     stat: CategoryStat,
     total: Long,
     visible: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
 ) {
     val color = parseColor(stat.colorHex)
     val fraction = if (total > 0) stat.amountMinor.toFloat() / total else 0f
+    val backgroundColor by animateColorAsState(
+        targetValue = if (selected) color.copy(alpha = 0.13f) else MaterialTheme.colorScheme.surface,
+        label = "category-highlight",
+    )
     Surface(
+        onClick = onClick,
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = backgroundColor,
+        border = if (selected) BorderStroke(1.5.dp, color) else null,
     ) {
         Row(
             modifier = Modifier
@@ -510,7 +583,7 @@ private fun CategoryDetailRow(
                 )
             }
             Text(
-                text = "${(fraction * 100).toInt()}%",
+                text = "${(fraction * 100).roundToInt()}%",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
