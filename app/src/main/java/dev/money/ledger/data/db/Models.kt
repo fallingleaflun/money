@@ -1,0 +1,50 @@
+package dev.money.ledger.data.db
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+enum class EntryType {
+    EXPENSE,
+    INCOME,
+}
+
+@Entity(tableName = "categories")
+data class CategoryEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val type: EntryType,
+    val colorHex: String,
+    val sortOrder: Int,
+    val updatedAt: Long,
+    val deletedAt: Long? = null,
+)
+
+@Entity(
+    tableName = "transactions",
+    foreignKeys = [
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["categoryId"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+    ],
+    indices = [
+        Index("categoryId"),
+        Index("occurredOnEpochDay"),
+    ],
+)
+data class TransactionEntity(
+    @PrimaryKey val id: String,
+    val type: EntryType,
+    val amountMinor: Long,
+    val categoryId: String,
+    val note: String,
+    val occurredOnEpochDay: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deletedAt: Long? = null,
+)
+

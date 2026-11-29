@@ -1,0 +1,153 @@
+package dev.money.ledger.data
+
+import dev.money.ledger.data.db.CategoryDao
+import dev.money.ledger.data.db.CategoryEntity
+import dev.money.ledger.data.db.EntryType
+import dev.money.ledger.data.db.TransactionDao
+import dev.money.ledger.data.db.TransactionEntity
+import java.time.LocalDate
+import java.util.UUID
+import kotlinx.coroutines.flow.Flow
+
+data class FinanceSnapshot(
+    val categories: List<CategoryEntity>,
+    val transactions: List<TransactionEntity>,
+)
+
+class MoneyRepository(
+    private val categoryDao: CategoryDao,
+    private val transactionDao: TransactionDao,
+) {
+    val categories: Flow<List<CategoryEntity>> = categoryDao.observeAll()
+
+    suspend fun ensureSeeded() {
+        if (categoryDao.totalCount() > 0) return
+        val now = System.currentTimeMillis()
+        categoryDao.upsertAll(defaultCategories(now))
+    }
+
+    fun observeTransactions(start: LocalDate, endExclusive: LocalDate): Flow<List<TransactionEntity>> =
+        transactionDao.observeBetween(start.toEpochDay(), endExclusive.toEpochDay())
+
+    suspend fun addTransaction(
+        type: EntryType,
+        amountMinor: Long,
+        categoryId: String,
+        note: String,
+        date: LocalDate,
+    ): TransactionEntity {
+        require(amountMinor > 0) { "金额必须大于 0" }
+        val now = System.currentTimeMillis()
+        val transaction = TransactionEntity(
+            id = UUID.randomUUID().toString(),
+            type = type,
+            amountMinor = amountMinor,
+            categoryId = categoryId,
+            note = note.trim(),
+            occurredOnEpochDay = date.toEpochDay(),
+            createdAt = now,
+            updatedAt = now,
+        )
+        transactionDao.upsert(transaction)
+        return transaction
+    }
+
+    suspend fun deleteTransaction(transaction: TransactionEntity) {
+        val now = System.currentTimeMillis()
+        transactionDao.upsert(
+            transaction.copy(
+                deletedAt = now,
+                updatedAt = now,
+            ),
+        )
+    }
+
+    suspend fun addCategory(name: String, type: EntryType, colorHex: String): CategoryEntity {
+        val cleanName = name.trim()
+        require(cleanName.isNotEmpty()) { "分类名称不能为空" }
+        val all = categoryDao.getAllIncludingDeleted()
+        require(all.none { it.deletedAt == null && it.type == type && it.name == cleanName }) {
+            "同类型下已存在这个分类"
+        }
+        val now = System.currentTimeMillis()
+        val category = CategoryEntity(
+            id = UUID.randomUUID().toString(),
+            name = cleanName,
+            type = type,
+            colorHex = colorHex,
+            sortOrder = (all.filter { it.type == type }.maxOfOrNull { it.sortOrder } ?: 0) + 1,
+            updatedAt = now,
+        )
+        categoryDao.upsert(category)
+        return category
+    }
+
+    suspend fun deleteCategory(category: CategoryEntity): Boolean {
+        if (transactionDao.countActiveForCategory(category.id) > 0) return false
+        val now = System.currentTimeMillis()
+        categoryDao.upsert(
+            category.copy(
+                deletedAt = now,
+                updatedAt = now,
+            ),
+        )
+        return true
+    }
+
+    suspend fun syncSnapshot(): FinanceSnapshot =
+        FinanceSnapshot(
+            categories = categoryDao.getAllIncludingDeleted(),
+            transactions = transactionDao.getAllIncludingDeleted(),
+        )
+
+    suspend fun applySnapshot(snapshot: FinanceSnapshot) {
+        categoryDao.upsertAll(snapshot.categories)
+        transactionDao.upsertAll(snapshot.transactions)
+    }
+
+    private fun defaultCategories(now: Long): List<CategoryEntity> {
+        val expense = listOf(
+            Triple("餐饮", "#E76F51", 1),
+            Triple("交通", "#457B9D", 2),
+            Triple("购物", "#E9C46A", 3),
+            Triple("居住", "#6D597A", 4),
+            Triple("娱乐", "#F4A261", 5),
+            Triple("医疗", "#2A9D8F", 6),
+            Triple("教育", "#577590", 7),
+            Triple("其他支出", "#8D99AE", 8),
+        )
+        val income = listOf(
+            Triple("工资", "#0F766E", 1),
+            Triple("奖金", "#E9C46A", 2),
+            Triple("理财", "#457B9D", 3),
+            Triple("其他收入", "#8D99AE", 4),
+        )
+        return buildList {
+            expense.forEach { (name, color, order) ->
+                add(
+                    CategoryEntity(
+                        id = "category-expense-$order",
+                        name = name,
+                        type = EntryType.EXPENSE,
+                        colorHex = color,
+                        sortOrder = order,
+                        updatedAt = now,
+                    ),
+                )
+            }
+            income.forEach { (name, color, order) ->
+                add(
+                    CategoryEntity(
+                        id = "category-income-$order",
+                        name = name,
+                        type = EntryType.INCOME,
+                        colorHex = color,
+                        sortOrder = order,
+                        updatedAt = now,
+                    ),
+                )
+            }
+        }
+    }
+}
+
