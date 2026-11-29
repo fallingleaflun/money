@@ -7,7 +7,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.money.ledger.ui.MainViewModel
 import dev.money.ledger.ui.MoneyApp
 import dev.money.ledger.ui.theme.MoneyTheme
@@ -21,9 +23,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MoneyTheme {
+            val appearance by viewModel.appearance.collectAsStateWithLifecycle()
+            MoneyTheme(appearance = appearance) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    MoneyApp(viewModel)
+                    MoneyApp(
+                        viewModel = viewModel,
+                        appearance = appearance,
+                    )
                 }
             }
         }

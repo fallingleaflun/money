@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.money.ledger.data.settings.AppearanceSettings
 import dev.money.ledger.ui.components.CategoryManagerDialog
 import dev.money.ledger.ui.components.TransactionEditorDialog
 import dev.money.ledger.ui.screens.LedgerScreen
@@ -45,7 +46,10 @@ private enum class AppTab(val label: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MoneyApp(viewModel: MainViewModel) {
+fun MoneyApp(
+    viewModel: MainViewModel,
+    appearance: AppearanceSettings,
+) {
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.LEDGER) }
     var showTransactionEditor by rememberSaveable { mutableStateOf(false) }
     var showCategoryManager by rememberSaveable { mutableStateOf(false) }
@@ -166,9 +170,12 @@ fun MoneyApp(viewModel: MainViewModel) {
             AppTab.SETTINGS -> SettingsScreen(
                 modifier = Modifier.padding(innerPadding),
                 categories = categories,
+                appearance = appearance,
                 syncConfig = syncConfig,
                 syncStatus = syncStatus,
                 onOpenCategories = { showCategoryManager = true },
+                onSelectTheme = viewModel::selectTheme,
+                onSelectThemeMode = viewModel::selectThemeMode,
                 onSaveSyncConfig = viewModel::saveSyncConfig,
                 onSyncNow = viewModel::syncNow,
             )

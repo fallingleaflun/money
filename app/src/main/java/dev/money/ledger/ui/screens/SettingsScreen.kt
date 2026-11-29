@@ -1,7 +1,10 @@
 package dev.money.ledger.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,12 +13,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
@@ -36,22 +45,32 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.money.ledger.data.db.CategoryEntity
 import dev.money.ledger.data.db.EntryType
+import dev.money.ledger.data.settings.AppTheme
+import dev.money.ledger.data.settings.AppearanceSettings
 import dev.money.ledger.data.settings.SyncConfigView
+import dev.money.ledger.data.settings.ThemeMode
 import dev.money.ledger.data.sync.SyncStatus
+import dev.money.ledger.ui.theme.ThemeOption
+import dev.money.ledger.ui.theme.availableThemeOptions
 
 @Composable
 fun SettingsScreen(
     modifier: Modifier,
     categories: List<CategoryEntity>,
+    appearance: AppearanceSettings,
     syncConfig: SyncConfigView,
     syncStatus: SyncStatus,
     onOpenCategories: () -> Unit,
+    onSelectTheme: (AppTheme) -> Unit,
+    onSelectThemeMode: (ThemeMode) -> Unit,
     onSaveSyncConfig: (String, String, String, String) -> Unit,
     onSyncNow: () -> Unit,
 ) {
@@ -79,6 +98,16 @@ fun SettingsScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        item {
+            SettingsSectionTitle("外观")
+        }
+        item {
+            ThemeSettingsCard(
+                appearance = appearance,
+                onSelectTheme = onSelectTheme,
+                onSelectMode = onSelectThemeMode,
+            )
+        }
         item {
             SettingsSectionTitle("账本设置")
         }
@@ -264,6 +293,225 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ThemeSettingsCard(
+    appearance: AppearanceSettings,
+    onSelectTheme: (AppTheme) -> Unit,
+    onSelectMode: (ThemeMode) -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Outlined.Palette,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp),
+                ) {
+                    Text(
+                        text = "主题与明暗模式",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Material 3 配色 · 深浅主题自动匹配",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            ThemeModeSelector(
+                selected = appearance.mode,
+                onSelect = onSelectMode,
+            )
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = "配色方案",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(
+                    items = availableThemeOptions,
+                    key = { it.theme.storageKey },
+                ) { option ->
+                    ThemeChoiceCard(
+                        option = option,
+                        selected = appearance.theme == option.theme,
+                        onClick = { onSelectTheme(option.theme) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeModeSelector(
+    selected: ThemeMode,
+    onSelect: (ThemeMode) -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            listOf(
+                ThemeMode.SYSTEM to "跟随系统",
+                ThemeMode.LIGHT to "浅色",
+                ThemeMode.DARK to "深色",
+            ).forEach { (mode, label) ->
+                val active = mode == selected
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            if (active) {
+                                MaterialTheme.colorScheme.surface
+                            } else {
+                                Color.Transparent
+                            },
+                        )
+                        .clickable { onSelect(mode) }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (active) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeChoiceCard(
+    option: ThemeOption,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .width(158.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            },
+        ),
+    ) {
+        Column(Modifier.padding(10.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .clip(RoundedCornerShape(12.dp)),
+            ) {
+                ThemePreviewHalf(
+                    modifier = Modifier.weight(1f),
+                    background = option.lightBackground,
+                    primary = option.lightPrimary,
+                    secondary = option.lightSecondary,
+                )
+                ThemePreviewHalf(
+                    modifier = Modifier.weight(1f),
+                    background = option.darkBackground,
+                    primary = option.darkPrimary,
+                    secondary = option.darkSecondary,
+                )
+            }
+            Spacer(Modifier.height(9.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = option.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = option.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                if (selected) {
+                    Icon(
+                        Icons.Rounded.Check,
+                        contentDescription = "当前主题",
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemePreviewHalf(
+    modifier: Modifier,
+    background: Color,
+    primary: Color,
+    secondary: Color,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(background),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(primary),
+            )
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(secondary),
             )
         }
     }

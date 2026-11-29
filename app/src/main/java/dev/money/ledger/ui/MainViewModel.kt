@@ -7,7 +7,10 @@ import dev.money.ledger.MoneyApplication
 import dev.money.ledger.data.db.CategoryEntity
 import dev.money.ledger.data.db.EntryType
 import dev.money.ledger.data.db.TransactionEntity
+import dev.money.ledger.data.settings.AppearanceSettings
+import dev.money.ledger.data.settings.AppTheme
 import dev.money.ledger.data.settings.SyncConfigView
+import dev.money.ledger.data.settings.ThemeMode
 import dev.money.ledger.data.sync.SyncScheduler
 import dev.money.ledger.data.sync.SyncStatus
 import dev.money.ledger.domain.CategoryStat
@@ -33,6 +36,7 @@ class MainViewModel(
 ) : ViewModel() {
     private val repository = application.container.moneyRepository
     private val syncSettings = application.container.syncSettingsRepository
+    private val appearanceSettings = application.container.appearanceSettingsRepository
     private val syncService = application.container.githubSyncService
 
     val categories: StateFlow<List<CategoryEntity>> = repository.categories.stateIn(
@@ -104,6 +108,11 @@ class MainViewModel(
     )
 
     val syncStatus: StateFlow<SyncStatus> = syncService.status
+    val appearance: StateFlow<AppearanceSettings> = appearanceSettings.settings.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = AppearanceSettings(),
+    )
 
     private val mutableEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val events = mutableEvents.asSharedFlow()
@@ -134,6 +143,18 @@ class MainViewModel(
 
     fun toggleAmountsVisible() {
         mutableAmountsVisible.value = !mutableAmountsVisible.value
+    }
+
+    fun selectTheme(theme: AppTheme) {
+        viewModelScope.launch {
+            appearanceSettings.setTheme(theme)
+        }
+    }
+
+    fun selectThemeMode(mode: ThemeMode) {
+        viewModelScope.launch {
+            appearanceSettings.setMode(mode)
+        }
     }
 
     fun addTransaction(

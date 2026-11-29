@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -164,6 +165,15 @@ private fun SummaryCard(
     income: Long,
     visible: Boolean,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val usesDarkContainers = colorScheme.primary.luminance() > 0.55f
+    val startColor = if (usesDarkContainers) colorScheme.primaryContainer else colorScheme.primary
+    val endColor = if (usesDarkContainers) colorScheme.tertiaryContainer else colorScheme.tertiary
+    val contentColor = if (usesDarkContainers) {
+        colorScheme.onPrimaryContainer
+    } else {
+        colorScheme.onPrimary
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
@@ -174,7 +184,7 @@ private fun SummaryCard(
             modifier = Modifier
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFF0F766E), Color(0xFF155E75)),
+                        listOf(startColor, endColor),
                     ),
                 )
                 .padding(horizontal = 24.dp, vertical = 22.dp),
@@ -183,22 +193,22 @@ private fun SummaryCard(
                 Text(
                     text = "本月支出",
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color.White.copy(alpha = 0.78f),
+                    color = contentColor.copy(alpha = 0.78f),
                 )
                 Spacer(Modifier.height(7.dp))
                 Text(
                     text = if (visible) CalculatorEngine.formatMoney(expense) else "¥ ••••",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = contentColor,
                 )
                 Spacer(Modifier.height(22.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    SummaryPair("收入", income, visible)
-                    SummaryPair("结余", income - expense, visible)
+                    SummaryPair("收入", income, visible, contentColor)
+                    SummaryPair("结余", income - expense, visible, contentColor)
                 }
             }
         }
@@ -206,18 +216,23 @@ private fun SummaryCard(
 }
 
 @Composable
-private fun SummaryPair(label: String, amount: Long, visible: Boolean) {
+private fun SummaryPair(
+    label: String,
+    amount: Long,
+    visible: Boolean,
+    contentColor: Color,
+) {
     Column {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = Color.White.copy(alpha = 0.68f),
+            color = contentColor.copy(alpha = 0.68f),
         )
         Spacer(Modifier.height(3.dp))
         Text(
             text = if (visible) CalculatorEngine.formatMoney(amount) else "¥ ••••",
             style = MaterialTheme.typography.titleMedium,
-            color = Color.White,
+            color = contentColor,
             fontWeight = FontWeight.SemiBold,
         )
     }
