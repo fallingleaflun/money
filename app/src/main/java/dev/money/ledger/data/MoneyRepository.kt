@@ -65,6 +65,28 @@ class MoneyRepository(
         )
     }
 
+    suspend fun updateTransaction(
+        transaction: TransactionEntity,
+        type: EntryType,
+        amountMinor: Long,
+        categoryId: String,
+        note: String,
+        date: LocalDate,
+    ): TransactionEntity {
+        require(amountMinor > 0) { "金额必须大于 0" }
+        val updated = transaction.copy(
+            type = type,
+            amountMinor = amountMinor,
+            categoryId = categoryId,
+            note = note.trim(),
+            occurredOnEpochDay = date.toEpochDay(),
+            updatedAt = System.currentTimeMillis(),
+            deletedAt = null,
+        )
+        transactionDao.upsert(updated)
+        return updated
+    }
+
     suspend fun addCategory(
         name: String,
         type: EntryType,

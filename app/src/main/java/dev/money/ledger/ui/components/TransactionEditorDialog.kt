@@ -69,14 +69,34 @@ import java.time.format.DateTimeFormatter
 fun TransactionEditorDialog(
     categories: List<CategoryEntity>,
     categoryUsage: List<CategoryUsage>,
+    initialTransaction: dev.money.ledger.data.db.TransactionEntity? = null,
     onDismiss: () -> Unit,
     onSave: (EntryType, Long, String, String, LocalDate) -> Unit,
 ) {
-    var type by remember { mutableStateOf(EntryType.EXPENSE) }
-    var selectedCategoryId by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf(LocalDate.now()) }
-    var note by remember { mutableStateOf("") }
-    var expression by remember { mutableStateOf("") }
+    var type by remember(initialTransaction?.id) {
+        mutableStateOf(initialTransaction?.type ?: EntryType.EXPENSE)
+    }
+    var selectedCategoryId by remember(initialTransaction?.id) {
+        mutableStateOf(initialTransaction?.categoryId.orEmpty())
+    }
+    var date by remember(initialTransaction?.id) {
+        mutableStateOf(
+            initialTransaction?.let { LocalDate.ofEpochDay(it.occurredOnEpochDay) }
+                ?: LocalDate.now(),
+        )
+    }
+    var note by remember(initialTransaction?.id) {
+        mutableStateOf(initialTransaction?.note.orEmpty())
+    }
+    var expression by remember(initialTransaction?.id) {
+        mutableStateOf(
+            initialTransaction?.let {
+                java.math.BigDecimal.valueOf(it.amountMinor, 2)
+                    .stripTrailingZeros()
+                    .toPlainString()
+            }.orEmpty(),
+        )
+    }
     var showDatePicker by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
@@ -161,7 +181,7 @@ fun TransactionEditorDialog(
                         Icon(Icons.Rounded.Close, contentDescription = "关闭")
                     }
                     Text(
-                        text = "记一笔",
+                        text = if (initialTransaction == null) "记一笔" else "编辑账目",
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.titleLarge,
@@ -271,7 +291,10 @@ fun TransactionEditorDialog(
                             shape = RoundedCornerShape(16.dp),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                         ) {
-                            Text("确认", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = if (initialTransaction == null) "确认" else "保存",
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
                     }
                     Spacer(Modifier.height(10.dp))

@@ -77,6 +77,7 @@ fun LedgerScreen(
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onSelectMonth: (LocalDate) -> Unit,
+    onEditTransaction: (TransactionEntity) -> Unit,
     onDeleteTransaction: (TransactionEntity) -> Unit,
 ) {
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
@@ -116,6 +117,7 @@ fun LedgerScreen(
         ) { target ->
             LedgerPeriodBody(
                 page = target,
+                onEditTransaction = onEditTransaction,
                 onDeleteTransaction = onDeleteTransaction,
             )
         }
@@ -139,6 +141,7 @@ fun LedgerScreen(
 @Composable
 private fun LedgerPeriodBody(
     page: LedgerTransitionPage,
+    onEditTransaction: (TransactionEntity) -> Unit,
     onDeleteTransaction: (TransactionEntity) -> Unit,
 ) {
     val categoryById = remember(page.categories) {
@@ -177,11 +180,15 @@ private fun LedgerPeriodBody(
         } else {
             grouped.forEach { (date, rows) ->
                 item(key = "date-$date") {
-                    Text(
-                        text = dateLabel(date),
-                        modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    DailyTotalHeader(
+                        date = date,
+                        expense = rows
+                            .filter { it.type == EntryType.EXPENSE }
+                            .sumOf { it.amountMinor },
+                        income = rows
+                            .filter { it.type == EntryType.INCOME }
+                            .sumOf { it.amountMinor },
+                        visible = page.amountsVisible,
                     )
                 }
                 items(rows, key = { it.id }) { transaction ->
@@ -189,9 +196,46 @@ private fun LedgerPeriodBody(
                         transaction = transaction,
                         category = categoryById[transaction.categoryId],
                         amountsVisible = page.amountsVisible,
+                        onEdit = { onEditTransaction(transaction) },
                         onDelete = { onDeleteTransaction(transaction) },
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DailyTotalHeader(
+    date: LocalDate,
+    expense: Long,
+    income: Long,
+    visible: Boolean,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = dateLabel(date),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = "支出 ${if (visible) CalculatorEngine.formatMoney(expense) else "¥••••"}",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (income > 0) {
+                Text(
+                    text = "收入 ${if (visible) CalculatorEngine.formatMoney(income) else "¥••••"}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
         }
     }
@@ -325,6 +369,7 @@ private fun TransactionRow(
     transaction: TransactionEntity,
     category: CategoryEntity?,
     amountsVisible: Boolean,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -399,6 +444,13 @@ private fun TransactionRow(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false },
                 ) {
+                    DropdownMenuItem(
+                        text = { Text("编辑这笔账") },
+                        onClick = {
+                            menuExpanded = false
+                            onEdit()
+                        },
+                    )
                     DropdownMenuItem(
                         text = { Text("删除这笔账") },
                         onClick = {

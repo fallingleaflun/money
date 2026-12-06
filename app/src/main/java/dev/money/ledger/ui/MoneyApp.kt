@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.money.ledger.data.db.TransactionEntity
 import dev.money.ledger.data.settings.AppearanceSettings
 import dev.money.ledger.ui.components.CategoryManagerDialog
 import dev.money.ledger.ui.components.TransactionEditorDialog
@@ -52,6 +53,7 @@ fun MoneyApp(
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.LEDGER) }
     var showTransactionEditor by rememberSaveable { mutableStateOf(false) }
+    var editingTransaction by remember { mutableStateOf<TransactionEntity?>(null) }
     var showCategoryManager by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -127,7 +129,10 @@ fun MoneyApp(
         floatingActionButton = {
             if (selectedTab == AppTab.LEDGER) {
                 FloatingActionButton(
-                    onClick = { showTransactionEditor = true },
+                    onClick = {
+                        editingTransaction = null
+                        showTransactionEditor = true
+                    },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                 ) {
@@ -147,6 +152,10 @@ fun MoneyApp(
                 onPreviousMonth = { viewModel.shiftMonth(-1) },
                 onNextMonth = { viewModel.shiftMonth(1) },
                 onSelectMonth = viewModel::selectMonth,
+                onEditTransaction = {
+                    editingTransaction = it
+                    showTransactionEditor = true
+                },
                 onDeleteTransaction = viewModel::deleteTransaction,
             )
 
@@ -188,16 +197,36 @@ fun MoneyApp(
         TransactionEditorDialog(
             categories = categories,
             categoryUsage = categoryUsage,
-            onDismiss = { showTransactionEditor = false },
+            initialTransaction = editingTransaction,
+            onDismiss = {
+                showTransactionEditor = false
+                editingTransaction = null
+            },
             onSave = { type, amountMinor, categoryId, note, date ->
-                viewModel.addTransaction(
-                    type = type,
-                    amountMinor = amountMinor,
-                    categoryId = categoryId,
-                    note = note,
-                    date = date,
-                    onSaved = { showTransactionEditor = false },
-                )
+                val current = editingTransaction
+                if (current == null) {
+                    viewModel.addTransaction(
+                        type = type,
+                        amountMinor = amountMinor,
+                        categoryId = categoryId,
+                        note = note,
+                        date = date,
+                        onSaved = { showTransactionEditor = false },
+                    )
+                } else {
+                    viewModel.updateTransaction(
+                        transaction = current,
+                        type = type,
+                        amountMinor = amountMinor,
+                        categoryId = categoryId,
+                        note = note,
+                        date = date,
+                        onSaved = {
+                            showTransactionEditor = false
+                            editingTransaction = null
+                        },
+                    )
+                }
             },
         )
     }

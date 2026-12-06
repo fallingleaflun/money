@@ -232,6 +232,33 @@ class MainViewModel(
         }
     }
 
+    fun updateTransaction(
+        transaction: TransactionEntity,
+        type: EntryType,
+        amountMinor: Long,
+        categoryId: String,
+        note: String,
+        date: LocalDate,
+        onSaved: () -> Unit,
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                repository.updateTransaction(
+                    transaction = transaction,
+                    type = type,
+                    amountMinor = amountMinor,
+                    categoryId = categoryId,
+                    note = note,
+                    date = date,
+                )
+            }.onSuccess {
+                onSaved()
+            }.onFailure {
+                mutableEvents.emit(it.message ?: "保存账目失败")
+            }
+        }
+    }
+
     fun addCategory(
         name: String,
         type: EntryType,
