@@ -230,6 +230,7 @@ private fun StatsPeriodBody(
                 amountsVisible = page.amountsVisible,
                 selectedCategoryId = selectedCategoryId,
                 onSelectCategory = ::chooseCategory,
+                onClearSelection = { onSelectCategory(null) },
             )
         }
         if (page.categoryStats.isEmpty()) {
@@ -386,6 +387,7 @@ private fun CategoryOverview(
     amountsVisible: Boolean,
     selectedCategoryId: String?,
     onSelectCategory: (String) -> Unit,
+    onClearSelection: () -> Unit,
 ) {
     val selected = stats.firstOrNull { it.categoryId == selectedCategoryId }
     val selectedFraction = if (selected != null && total > 0) {
@@ -413,7 +415,15 @@ private fun CategoryOverview(
                     onSelectCategory = onSelectCategory,
                 )
                 Column(
-                    modifier = Modifier.width(138.dp),
+                    modifier = Modifier
+                        .width(138.dp)
+                        .then(
+                            if (selected == null) {
+                                Modifier
+                            } else {
+                                Modifier.clickable(onClick = onClearSelection)
+                            },
+                        ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     if (selected == null) {
